@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 
 interface JellyfishCanvasProps {
   color?: string;
@@ -22,15 +22,52 @@ const COLORS = {
   sky: { hue: 195, saturation: 75, lightness: 65 },
 };
 
-export function JellyfishCanvas({ 
-  color = 'pink', 
-  traits = [], 
-  founderGlow = false, 
+interface Tentacle {
+  phase: number;
+  length: number;
+  offset: number;
+}
+
+interface TraitInfluence {
+  speed: number;
+  amplitude: number;
+}
+
+const calculateTraitInfluence = (traits: string[]): TraitInfluence => ({
+  speed: traits.includes('energetic') || traits.includes('enthusiastic') ? 1.5 :
+         traits.includes('gentle') || traits.includes('calm') ? 0.7 : 1,
+  amplitude: traits.includes('playful') || traits.includes('mischievous') ? 1.3 : 1,
+});
+
+const createTentacles = (seed: number): Tentacle[] => {
+  // Deterministic pseudo-random based on seed
+  let s = seed;
+  const next = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0x100000000;
+  };
+
+  return Array.from({ length: 12 }, () => ({
+    phase: next() * Math.PI * 2,
+    length: 60 + next() * 40,
+    offset: next() * 0.5 + 0.5,
+  }));
+};
+
+export function JellyfishCanvas({
+  color = 'pink',
+  traits = [],
+  founderGlow = false,
   interactive = true,
-  className 
+  className
 }: JellyfishCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
+
+  // Stable trait key for useEffect deps
+  const traitsKey = useMemo(() => traits.join(','), [traits]);
+  const traitInfluence = useMemo(() => calculateTraitInfluence(traits), [traitsKey]);
+  const tentacles = useMemo(() => createTentacles(traits.length + color.length), [traitsKey, color]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -51,13 +88,6 @@ export function JellyfishCanvas({
 
     const colorData = COLORS[color as keyof typeof COLORS] || COLORS.pink;
     const hasGlow = founderGlow;
-    const traitInfluence = calculateTraitInfluence(traits);
-
-    const tentacles = Array.from({ length: 12 }, () => ({
-      phase: Math.random() * Math.PI * 2,
-      length: 60 + Math.random() * 40,
-      offset: Math.random() * 0.5 + 0.5,
-    }));
 
     const animate = (timestamp: number) => {
       time += 0.016;
@@ -72,7 +102,7 @@ export function JellyfishCanvas({
       drawGlow(ctx, colorData, hasGlow, time);
       drawBell(ctx, colorData, time, traitInfluence);
       drawTentacles(ctx, colorData, time, tentacles, traitInfluence);
-      drawCore(ctx, colorData, time, traitInfluence);
+      drawCore(ctx, colorData, time);
 
       ctx.restore();
       animationFrame = requestAnimationFrame(animate);
@@ -85,13 +115,7 @@ export function JellyfishCanvas({
       cancelAnimationFrame(animationFrame);
       window.removeEventListener('resize', resize);
     };
-  }, [color, traits, founderGlow]);
-
-  const calculateTraitInfluence = (t: string[]) => ({
-    speed: t.includes('energetic') || t.includes('enthusiastic') ? 1.5 : 
-           t.includes('gentle') || t.includes('calm') ? 0.7 : 1,
-    amplitude: t.includes('playful') || t.includes('mischievous') ? 1.3 : 1,
-  });
+  }, [color, traitsKey, founderGlow, traitInfluence, tentacles]);
 
   return (
     <canvas
@@ -177,19 +201,21 @@ function drawTentacles(ctx: CanvasRenderingContext2D, color: { hue: number; satu
   }
 }
 
-function drawCore(ctx: CanvasRenderingContext2D, color: { hue: number; saturation: number; lightness: number }, time: number, influence: { speed: number; amplitude: number }) {
+function drawCore(ctx: CanvasRenderingContext2D, color: { hue: number; saturation: number; lightness: number }, time: number) {
   ctx.fillStyle = `hsl(${color.hue}, ${color.saturation}%, ${color.lightness}%)`;
   ctx.beginPath();
   ctx.arc(0, -40, 8, 0, Math.PI * 2);
   ctx.fill();
 
   for (let i = 0; i < 3; i++) {
+    // Deterministic "random" size based on time and index
+    const sizeVariation = Math.sin(time * 7 + i * 2.5) * 2;
     ctx.fillStyle = `hsla(${color.hue}, 100%, 85%, ${0.3 + Math.sin(time * 3 + i) * 0.2})`;
     ctx.beginPath();
     ctx.arc(
       Math.cos(time * (i + 1) * 0.5) * 20,
       -40 - Math.sin(time * 0.5 + i) * 5,
-      3 + Math.random() * 2,
+      3 + sizeVariation,
       0,
       Math.PI * 2
     );
