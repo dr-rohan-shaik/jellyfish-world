@@ -155,6 +155,7 @@ def render_jellyfish_card(
     is_founder: bool = False,
     equipped: list[CosmeticItem] | None = None,
     speech: str | None = None,
+    extr_info: str | None = None,
     hint: str = "jellyfish <message>",
     terminal_width: int = 80,
     terminal_height: int = 24,
@@ -179,6 +180,13 @@ def render_jellyfish_card(
         content.append("\n")
         speech_text = Text(f'"{speech}"', style=f"italic {Palette.WHITE}")
         content.append_text(speech_text)
+        content.append("\n")
+
+    # Extra info/tip line if present
+    if extr_info:
+        content.append("\n")
+        info_text = Text(f"› {extr_info}", style=f"dim {Palette.ELECTRIC_CYAN}")
+        content.append_text(info_text)
         content.append("\n")
 
     # Hint line

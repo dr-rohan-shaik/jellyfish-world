@@ -16,7 +16,7 @@ from rich.panel import Panel
 
 from src.bootstrap import ensure_project_root_on_path
 from src.bridge.mcp_server import STATE
-from src.companion.agent_watcher import render_agent_watcher_table
+from src.companion.agent_watcher import get_recent_agent_events
 from src.companion.chat import respond_to_owner
 from src.companion.work_context import generate_work_options
 from src.core.cosmetics import load_cosmetics_catalog
@@ -70,6 +70,7 @@ def chat_loop(console: Console, jelly_name: str, mood: str) -> None:
 
 def run_companion_session() -> None:
     """Run interactive terminal companion loop."""
+    # Force UTF-8 for emoji support on Windows
     console = Console(theme=get_theme())
     catalog = load_cosmetics_catalog()
     crown = catalog.get("crown")
@@ -83,7 +84,14 @@ def run_companion_session() -> None:
     while True:
         cols, rows = shutil.get_terminal_size((80, 24))
 
-        # Render floating jellyfish card
+        # Display Agent Watcher Table above the menu
+        recent_events = get_recent_agent_events()
+        tip = "Drifting calmly..."
+        if recent_events:
+            last = recent_events[0]
+            tip = f"{last['agent']}: {last['event']}"
+
+        # Render floating jellyfish card with tip
         card = render_jellyfish_card(
             frame_idx=frame_idx,
             name=STATE["name"],
@@ -92,7 +100,8 @@ def run_companion_session() -> None:
             is_founder=STATE["is_founder"],
             equipped=[crown] if crown else [],
             speech=speech_msg,
-            hint="jellyfish <message> | type 1 to chat, 2 to watch agents",
+            extr_info=tip,
+            hint="jellyfish <message> | type 1 to chat",
             terminal_width=cols,
             terminal_height=rows,
         )
@@ -100,13 +109,16 @@ def run_companion_session() -> None:
         console.print(card)
 
         # Options Menu
-        console.print(Panel(
+        menu_options = (
             f"[bold {Palette.CYAN}][1][/] 💬 Chat with {STATE['name']} (Interactive chat mode)\n"
             f"[bold {Palette.CYAN}][2][/] 🔭 Watch Other Agents (Live Claude Code, OpenCode, Hermes feed)\n"
             f"[bold {Palette.CYAN}][3][/] 🎯 Work Options & Decisions (Calm choices for current tasks)\n"
             f"[bold {Palette.CYAN}][4][/] ✨ Feed Light (Daily Tap)\n"
             f"[bold {Palette.CYAN}][5][/] 🪟 Dock to Sidepane (Float beside your editor)\n"
-            f"[bold {Palette.CYAN}][q][/] 🌊 Return peacefully to shell",
+            f"[bold {Palette.CYAN}][q][/] 🌊 Return peacefully to shell"
+        )
+        console.print(Panel(
+            menu_options,
             title="Calm Companion Menu",
             border_style=Palette.MID_BLUE,
             width=min(cols - 2, 56),
@@ -130,12 +142,6 @@ def run_companion_session() -> None:
         elif choice == "1":
             chat_loop(console, STATE["name"], STATE["mood"])
 
-        # 2. Watch Other Agents
-        elif choice == "2":
-            table = render_agent_watcher_table()
-            console.print(table)
-            console.print("\n[dim]External agents (Claude Code, OpenCode, Hermes, DeepSeek) report here via MCP.[/dim]")
-            input("\nPress Enter to return to menu...")
 
         # 3. Work Options & Decisions
         elif choice == "3":
@@ -189,8 +195,13 @@ def run_companion_session() -> None:
             input("Press Enter to continue...")
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Main entry point for the jellyfish command."""
     if len(sys.argv) > 1:
         handle_direct_message(sys.argv[1:])
     else:
         run_companion_session()
+
+
+if __name__ == "__main__":
+    main()
