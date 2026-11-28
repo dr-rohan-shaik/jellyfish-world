@@ -84,27 +84,16 @@ jobs:
           print('PowerShell block generation: OK')
           "
 
-      - name: Test Windows autostart (CMD)
+      - name: Test shell prompt integration
         run: |
           python -c "
           import sys
           sys.path.insert(0, '.')
-          from src.autostart.cmd_autorun import generate_cmd_hook, append_to_autorun, remove_from_autorun, is_jelly_hook
-          hook = generate_cmd_hook('C:/python.exe', 'C:/jelly.py')
-          assert is_jelly_hook(hook)
-          assert 'JELLY_SEEN' in hook
-          print('CMD hook generation: OK')
-          "
-
-      - name: Test sidepane detection
-        run: |
-          python -c "
-          import sys
-          sys.path.insert(0, '.')
-          from src.autostart.sidepane import is_windows_terminal_available
-          # Just verify it runs without error
-          result = is_windows_terminal_available()
-          print(f'Windows Terminal available: {result}')
+          from src.autostart.bash import generate_shell_block, has_jellyfish_block, inject_block, remove_block
+          block = generate_shell_block('C:/python.exe', 'C:/jelly.py')
+          assert has_jellyfish_block(inject_block('', block))
+          assert not has_jellyfish_block(remove_block(inject_block('echo hi', block)))
+          print('Shell prompt block generation: OK')
           "
 
   publish-check:

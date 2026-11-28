@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 byok = ["httpx>=0.27.0"]
+ws = ["websockets>=14.0", "pyyaml>=6.0"]
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.5.0",
@@ -26,7 +27,6 @@ dev = [
 [project.entry-points.console_scripts]
 jellyfish = "src.companion.session:main"
 jelly = "src.cli.jelly:main"
-hey = "src.cli.hey:main"
 
 [project.urls]
 Homepage = "https://github.com/dr-rohan-shaik/jellyfish-world"
@@ -80,13 +80,25 @@ explicit_package_bases = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = "src.autostart.cmd_autorun"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
 module = "src.autostart.powershell"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "src.bridge.auto_connect"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "src.bridge.ws_server"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "src.autostart.bash"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "src.autostart.zsh"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "src.autostart.fish"
 ignore_missing_imports = true

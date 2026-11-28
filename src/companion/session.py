@@ -1,8 +1,7 @@
-"""Interactive Companion Session and Direct Chat CLI for Jellyfish World.
+"""Interactive Companion Session for Jellyfish World.
 
 Usage:
     jellyfish                     -> Launches interactive floating companion dashboard
-    jellyfish <message>           -> Direct in-character answer right in the terminal
 """
 from __future__ import annotations
 
@@ -24,26 +23,6 @@ from src.ui.ascii_art import render_jellyfish_card
 from src.ui.palette import Palette, get_theme
 
 ensure_project_root_on_path()
-
-
-def handle_direct_message(args: list[str]) -> None:
-    """Handle one-shot `jellyfish <message>` call directly in the shell."""
-    raw_msg = " ".join(args).strip()
-    words = raw_msg.split()
-
-    # Strip redundant leading 'hey' or 'jellyfish' if present
-    if words and words[0].lower() == "hey":
-        words = words[1:]
-    if words and words[0].lower() == "jellyfish":
-        words = words[1:]
-
-    clean_msg = " ".join(words).strip() or "hello"
-
-    console = Console(theme=get_theme())
-    reply = respond_to_owner(clean_msg, STATE["name"], STATE["mood"])
-    founder_tag = f" [bold {Palette.GOLD}](#00001 ★ FOUNDER)[/]" if STATE["is_founder"] else " [dim](#00001)[/]"
-
-    console.print(f"\n[bold {Palette.ELECTRIC_CYAN}]{STATE['name']}[/]{founder_tag}: [italic {Palette.WHITE}]{reply.replace(STATE['name'] + ': ', '')}[/]\n")
 
 
 def chat_loop(console: Console, jelly_name: str, mood: str) -> None:
@@ -77,9 +56,6 @@ def run_companion_session() -> None:
     frame_idx = 0
     speech_msg = "I am drifting quietly beside you. How can I help with your flow?"
 
-    # Get repo root for cli_path
-    repo_root = Path(__file__).resolve().parent.parent.parent
-
     while True:
         cols, rows = shutil.get_terminal_size((80, 24))
 
@@ -92,7 +68,7 @@ def run_companion_session() -> None:
             is_founder=STATE["is_founder"],
             equipped=[crown] if crown else [],
             speech=speech_msg,
-            hint="jellyfish <message> | type 1 to chat, 2 to watch agents",
+            hint="type 1 to chat, 2 to watch agents",
             terminal_width=cols,
             terminal_height=rows,
         )
@@ -102,10 +78,9 @@ def run_companion_session() -> None:
         # Options Menu
         console.print(Panel(
             f"[bold {Palette.CYAN}][1][/] 💬 Chat with {STATE['name']} (Interactive chat mode)\n"
-            f"[bold {Palette.CYAN}][2][/] 🔭 Watch Other Agents (Live Claude Code, OpenCode, Hermes feed)\n"
+            f"[bold {Palette.CYAN}][2][/] 🔭 Watch Other Agents (Live feeds from external agents)\n"
             f"[bold {Palette.CYAN}][3][/] 🎯 Work Options & Decisions (Calm choices for current tasks)\n"
             f"[bold {Palette.CYAN}][4][/] ✨ Feed Light (Daily Tap)\n"
-            f"[bold {Palette.CYAN}][5][/] 🪟 Dock to Sidepane (Float beside your editor)\n"
             f"[bold {Palette.CYAN}][q][/] 🌊 Return peacefully to shell",
             title="Calm Companion Menu",
             border_style=Palette.MID_BLUE,
@@ -165,20 +140,6 @@ def run_companion_session() -> None:
             speech_msg = f"Thank you for feeding me light! Total taps: {STATE['tap_count']} ✨"
             time.sleep(1.2)
 
-        # 5. Dock to Sidepane
-        elif choice == "5":
-            from src.autostart.sidepane import open_sidepane
-            py_path = sys.executable
-            cli_path = str(repo_root / "src" / "cli" / "jelly.py")
-            ok, msg = open_sidepane(py_path, cli_path)
-            if ok:
-                speech_msg = "I've floated over into your Windows Terminal sidepane!"
-                console.print("[green]✓ Opened sidepane.[/green]")
-            else:
-                speech_msg = f"Could not spawn sidepane: {msg}"
-                console.print(f"[red]✗ {msg}[/red]")
-            time.sleep(1.0)
-
         else:
             # Direct chat input right from menu
             reply = respond_to_owner(choice, STATE["name"], STATE["mood"])
@@ -190,7 +151,4 @@ def run_companion_session() -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        handle_direct_message(sys.argv[1:])
-    else:
-        run_companion_session()
+    run_companion_session()

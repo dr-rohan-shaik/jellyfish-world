@@ -52,9 +52,6 @@ def generate_powershell_block(python_path: str, cli_path: str) -> str:
         f"function global:jellyfish {{\n"
         f'    & "{py}" "{companion}" $args\n'
         f"}}\n"
-        f"if (-not $env:JELLY_SEEN -and $env:TERM_PROGRAM -ne 'vscode') {{\n"
-        f'    & "{py}" "{cli}" greet --autostart\n'
-        f"}}\n"
         f"{END_MARKER}\n"
     )
 

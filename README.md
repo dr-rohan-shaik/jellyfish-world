@@ -4,28 +4,18 @@ A calm, cosmetic-driven terminal world where each user owns exactly one AI jelly
 
 ---
 
-## 🌊 Direct Commands
+## 🪼 Companion Dashboard
 
-You can speak to your jellyfish directly from any directory:
+To launch the interactive companion dashboard:
 
-```powershell
-# Chat with your jellyfish instantly
-jellyfish how are you doing?
-jellyfish hello
-jellyfish I am working on a tough bug
-```
-
-To launch the full interactive companion dashboard:
 ```powershell
 jellyfish
 ```
 
 ### Features Inside the Companion:
-- **💬 Chat**: Type `1` or type directly to chat in character.
-- **🔭 Watch Other Agents**: Type `2` to view real-time activity from **Claude Code, OpenCode, Codex, Hermes, and DeepSeek** reporting via MCP.
+- **🔭 Watch Other Agents**: Type `2` to view real-time activity from **Claude Code, OpenCode, Codex, Hermes, DeepSeek, Windsurf, Zed, Continue, and Aider** reporting via MCP.
 - **🎯 Work Options**: Type `3` to get calm, gentle recommendations for your current workspace.
 - **✨ Feed Light**: Type `4` for your daily tap.
-- **🪟 Dock to Sidepane**: Type `5` to open a floating sidepane in Windows Terminal.
 
 ---
 
@@ -39,42 +29,72 @@ jelly connect status
 
 # Connect all agents with one command
 jelly connect all
+
+# Connect a specific agent
+jelly connect claude
+jelly connect windsurf
+jelly connect zed
+jelly connect continue
+jelly connect aider
 ```
+
+### MCP Tools Exposed
+- `jellyfish_status` — Get current status, name, birth number, founder status, and mood
+- `jellyfish_get_events` — Get timeline of all agent events
+- `jellyfish_subscribe` — Subscribe to live event stream (idempotent)
+- `jellyfish_get_state` — Get current jellyfish state
+- `jellyfish_get_agent_confidence` — Get computed confidence scores for each agent
 
 ---
 
-## 🚀 Windows Terminal Autostart & Fast Greeting
+## 🚀 Terminal Autostart
 
 ```powershell
 # Check autostart status
 jelly autostart status
 
-# Enable autostart
+# Enable autostart (PowerShell)
 jelly autostart on
 ```
 
 ---
 
-## 🪼 Continuous Drift Mode (24/7 Display)
+## 📊 Persistent Prompt Bar
 
-Run your jellyfish continuously below the line while working:
-
-```powershell
-# Run indefinitely (perfect for agent work)
-jelly drift
-
-# With custom interval
-jelly drift --interval 0.3
-
-# Force compact 40x20 viewport
-jelly drift --compact
-```
-
-The `--silent` mode in `jelly home` also works for non-interactive display:
+Show your jellyfish directly in the shell prompt (PS1/PROMPT/fish_prompt):
 
 ```powershell
-jelly home --silent
+# Emit shell code for your current shell (auto-detect)
+jelly prompt
+
+# Target a specific shell
+jelly prompt --shell bash
+jelly prompt --shell zsh
+jelly prompt --shell fish
+jelly prompt --shell powershell
+
+# Compact single-line output
+jelly prompt --compact
 ```
+
+---
+
+## 🌐 WebSocket Real-Time Events
+
+Stream jellyfish events to any WebSocket client (dashboards, extensions, scripts):
+
+```powershell
+# Start the WebSocket server
+jelly ws --port 8765
+
+# Connect and subscribe (client side)
+# send: {"type": "subscribe", "client_id": "my-dashboard"}
+# send: {"type": "get_state"}
+# send: {"type": "get_events"}
+# send: {"type": "get_confidence"}
+```
+
+Requires the `ws` extra: `pip install jellyfish-world[ws]`
 
 ---
 
@@ -82,6 +102,6 @@ jelly home --silent
 
 Run all automated unit tests:
 ```powershell
-cd scratch/jellyfish_world
-.\venv\Scripts\python.exe -m pytest tests
+pip install -e .[dev,ws]
+pytest tests
 ```

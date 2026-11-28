@@ -1,97 +1,65 @@
 #!/usr/bin/env python3
 """Main CLI for Jellyfish World (`jelly`).
 
-Fast path:
-- `jelly greet`: executes with minimal overhead (<50ms).
-- `jelly mcp`: launches stdio JSON-RPC MCP server for Claude, Codex, OpenCode, Hermes, OpenClaw.
+Commands:
+- `jelly connect`: Connect jellyfish to external AI coding agents
+- `jelly disconnect`: Disconnect jellyfish from external AI coding agents
+- `jelly autostart`: Manage terminal startup integration
 """
 from __future__ import annotations
 
 import argparse
-import os
-import sys
 
 from rich.console import Console
 
-# Fast-path modules (lightweight, imported early for speed)
-from src.autostart.greet import play_greeting
-
-# Bootstrap must be imported first to ensure project root is on sys.path
-from src.bridge.mcp_server import run_mcp_server
 from src.ui.palette import get_theme
 
 
 def main():
-    # Fast path 1: `jelly greet`
-    if len(sys.argv) > 1 and sys.argv[1] == "greet":
-        force_flag = "--force" in sys.argv or "-f" in sys.argv
-        autostart_flag = "--autostart" in sys.argv
-        play_greeting(force=force_flag, is_autostart=autostart_flag)
-        sys.exit(0)
-
-    # Fast path 2: `jelly mcp` (stdio server for connected agents)
-    if len(sys.argv) > 1 and sys.argv[1] == "mcp":
-        run_mcp_server()
-        sys.exit(0)
-
     parser = argparse.ArgumentParser(
         prog="jelly",
         description="Jellyfish World — Terminal Companion & Agent Bridge",
     )
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
 
-    # greet command
-    greet_p = subparsers.add_parser("greet", help="Play short greeting animation")
-    greet_p.add_argument("--force", "-f", action="store_true", help="Bypass all startup guards")
-    greet_p.add_argument("--autostart", action="store_true", help="Running via shell startup hook")
-
-    # mcp command
-    subparsers.add_parser("mcp", help="Run Model Context Protocol (MCP) stdio server")
-
     # connect command
     connect_p = subparsers.add_parser("connect", help="Connect jellyfish to external AI coding agents")
-    connect_p.add_argument("target", nargs="?", default="all", choices=["all", "status", "claude", "cursor", "opencode"], help="Agent to connect")
+    connect_p.add_argument("target", nargs="?", default="all", choices=["all", "status", "claude", "cursor", "opencode", "windsurf", "zed", "continue", "aider"], help="Agent to connect")
 
     # disconnect command
     disconnect_p = subparsers.add_parser("disconnect", help="Disconnect jellyfish from external AI coding agents")
-    disconnect_p.add_argument("target", nargs="?", default="all", choices=["all", "claude", "cursor", "opencode"], help="Agent to disconnect")
+    disconnect_p.add_argument("target", nargs="?", default="all", choices=["all", "claude", "cursor", "opencode", "windsurf", "zed", "continue", "aider"], help="Agent to disconnect")
 
     # autostart command
     autostart_p = subparsers.add_parser("autostart", help="Manage terminal startup integration")
     autostart_p.add_argument("action", choices=["on", "off", "status"], help="Action to perform")
     autostart_p.add_argument("--yes", "-y", action="store_true", help="Skip confirmation prompts")
 
-    # sidepane command
-    sidepane_p = subparsers.add_parser("sidepane", help="Windows Terminal sidepane control")
-    sidepane_p.add_argument("action", choices=["on", "off"], help="Open or close sidepane")
+    # prompt command - persistent terminal status bar
+    prompt_p = subparsers.add_parser("prompt", help="Emit prompt bar shell code for PS1/PROMPT")
+    prompt_p.add_argument("--compact", action="store_true", help="Compact single-line output")
+    prompt_p.add_argument("--position", choices=["top", "bottom"], default="bottom", help="Bar position (default: bottom)")
+    prompt_p.add_argument("--sections", type=str, help="Comma-separated sections: identity,git,agents")
+    prompt_p.add_argument("--quiet", action="store_true", help="Suppress all output, just exit codes")
+    prompt_p.add_argument("--interval", type=float, default=1.0, help="Update interval in seconds")
+    prompt_p.add_argument("--shell", choices=["auto", "powershell", "bash", "zsh", "fish"], default="auto", help="Target shell for emitted code (default: auto)")
 
-    # home preview
-    home_p = subparsers.add_parser("home", help="Open live floating jellyfish view")
-    home_p.add_argument("--cycles", type=int, default=0, help="Cycles to run (0 = infinite)")
-    home_p.add_argument("--silent", "-s", action="store_true", help="Run silently without interactive prompts")
+    # ws command - start WebSocket server
+    ws_p = subparsers.add_parser("ws", help="Start WebSocket server for real-time events")
+    ws_p.add_argument("--host", type=str, default="127.0.0.1", help="Server host (default: 127.0.0.1)")
+    ws_p.add_argument("--port", type=int, default=8765, help="Server port (default: 8765)")
 
-    # drift command - continuous background display
-    drift_p = subparsers.add_parser("drift", help="Run jellyfish continuously below the line (24/7)")
-    drift_p.add_argument("--interval", type=float, default=0.25, help="Seconds per frame (default: 0.25)")
-    drift_p.add_argument("--compact", action="store_true", help="Force 40x20 compact viewport")
-
-    # gitpush command
-    gitpush_p = subparsers.add_parser("gitpush", help="Commit and push changes with a calm message")
-    gitpush_p.add_argument("-m", "--message", type=str, help="Commit message (optional, will generate one if not provided)")
-    gitpush_p.add_argument("-b", "--branch", type=str, help="Branch to push to (default: auto-detect)")
-    gitpush_p.add_argument("--remote", type=str, default="origin", help="Git remote name (default: origin)")
-    gitpush_p.add_argument("-y", "--yes", action="store_true", help="Skip confirmation prompts")
+    # bar command - legacy name for prompt
+    bar_p = subparsers.add_parser("bar", help="Legacy: same as 'prompt'")
+    bar_p.add_argument("--position", choices=["top", "bottom"], default="bottom", help="Bar position (default: bottom)")
+    bar_p.add_argument("--interval", type=float, default=1.0, help="Update interval in seconds (default: 1.0)")
+    bar_p.add_argument("--compact", action="store_true", help="Compact single-line mode")
+    bar_p.add_argument("--sections", type=str, help="Comma-separated sections: identity,git,agents,tests")
 
     args = parser.parse_args()
     console = Console(theme=get_theme())
 
-    if args.command == "greet":
-        play_greeting(force=args.force, is_autostart=args.autostart)
-
-    elif args.command == "mcp":
-        run_mcp_server()
-
-    elif args.command == "connect":
+    if args.command == "connect":
         from src.bridge.manager import run_connect, show_bridge_status
         if args.target == "status":
             show_bridge_status(console)
@@ -111,41 +79,35 @@ def main():
         elif args.action == "off":
             disable_autostart(console, assume_yes=args.yes)
 
-    elif args.command == "sidepane":
-        from src.autostart.sidepane import close_sidepane_instruction, open_sidepane
-        if args.action == "on":
-            py_path = sys.executable
-            cli_path = os.path.abspath(__file__)
-            ok, msg = open_sidepane(py_path, cli_path)
-            if ok:
-                console.print(f"[bold green]✓[/bold green] {msg}")
-            else:
-                console.print(f"[bold red]✗[/bold red] {msg}")
-        elif args.action == "off":
-            console.print(f"[dim]{close_sidepane_instruction()}[/dim]")
-
-    elif args.command == "home":
-        from src.ui.preview import run_preview
-        run_preview(cycles=args.cycles, interactive=not(args.silent))
-
-    elif args.command == "drift":
-        from src.ui.preview import run_preview
-        run_preview(
-            cycles=0,
+    elif args.command == "prompt":
+        from src.ui.bar import emit_prompt_code
+        sections = None
+        if args.sections:
+            sections = [s.strip() for s in args.sections.split(",")]
+        emit_prompt_code(
+            compact=args.compact,
+            position=args.position,
+            sections=sections,
+            quiet=args.quiet,
             interval=args.interval,
-            force_compact=args.compact,
-            founder_demo=True,
-            interactive=False,
+            shell=args.shell,
         )
 
-    elif args.command == "gitpush":
-        from src.cli.gitpush import run_gitpush
-        run_gitpush(
-            message=args.message,
-            branch=args.branch,
-            remote=args.remote,
-            skip_confirmation=args.yes,
-            console=console,
+    elif args.command == "ws":
+        from src.bridge.ws_server import run_websocket_server
+        import asyncio
+        asyncio.run(run_websocket_server(host=args.host, port=args.port))
+
+    elif args.command == "bar":
+        from src.ui.bar import run_bar
+        sections = None
+        if args.sections:
+            sections = [s.strip() for s in args.sections.split(",")]
+        run_bar(
+            position=args.position,
+            interval=args.interval,
+            compact=args.compact,
+            sections=sections,
         )
 
     else:

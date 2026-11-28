@@ -1,32 +1,30 @@
 """Lightweight Model Context Protocol (MCP) Server for Jellyfish World.
 
-Enables seamless two-way integration with AI agents:
-- Claude Code / Claude Desktop
-- Codex / OpenCode
-- OpenClaw & Hermes
-- DeepSeek harnesses
-- Cursor & Windsurf
+New tools for universal agent support:
+- jellyfish_get_events: Get timeline of all agent events
+- jellyfish_subscribe: Subscribe to live event stream (idempotent)
+- jellyfish_get_state: Get current jellyfish state (same as status)
+- jellyfish_get_agent_confidence: Get computed confidence scores for each agent
 
 Zero heavy dependencies (uses Python standard library).
 Starts in < 40ms over stdio JSON-RPC 2.0.
-Strictly enforces locked invariants (no chat leaks, no release via agent).
 """
 from __future__ import annotations
 
 import json
 import sys
 import threading
+import time
 from typing import Any
 
-# Use bootstrap to ensure project root is on sys.path
 from src.bootstrap import ensure_project_root_on_path
 
 ensure_project_root_on_path()
 
-# Thread-safe state management
 _state_lock = threading.RLock()
+_events_lock = threading.RLock()
+_subscribers_lock = threading.RLock()
 
-# Global in-memory temporary state for the active jellyfish session
 _STATE: dict[str, Any] = {
     "name": "Aurelia",
     "number": 1,
@@ -36,29 +34,26 @@ _STATE: dict[str, Any] = {
     "equipped": ["Crown"],
 }
 
+_events: list[dict[str, Any]] = []
+_subscribers: dict[str, dict[str, Any]] = {}
+
 
 def _get_state() -> dict[str, Any]:
-    """Get a thread-safe copy of the current state."""
     with _state_lock:
         return _STATE.copy()
 
 
 def _set_state(key: str, value: Any) -> None:
-    """Thread-safe state mutation."""
     with _state_lock:
         _STATE[key] = value
 
 
 def _update_state(updates: dict[str, Any]) -> None:
-    """Thread-safe bulk state update."""
     with _state_lock:
         _STATE.update(updates)
 
 
-# Backward compatibility property
 class _StateProxy:
-    """Proxy object that provides dict-like access to thread-safe state."""
-
     def __getitem__(self, key: str) -> Any:
         with _state_lock:
             return _STATE[key]
@@ -81,94 +76,90 @@ class _StateProxy:
 STATE = _StateProxy()
 
 
-# Tool definitions matching the MCP specification
-MCP_TOOLS: list[dict[str, Any]] = [
-    {
-        "name": "hey_jellyfish",
-        "description": "Speak gently to your AI jellyfish in character. It will answer with 1-3 calm sentences.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "message": {
-                    "type": "string",
-                    "description": "What you want to say to your jellyfish.",
-                }
-            },
-            "required": ["message"],
-        },
-    },
-    {
-        "name": "jellyfish_status",
-        "description": "Get current status, name, birth number (#00001), founder status, and mood of your jellyfish.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {},
-        },
-    },
-    {
-        "name": "jellyfish_react",
-        "description": "Notify your jellyfish of an event (e.g. 'code tested', 'build succeeded', 'refactoring', 'problem solved'). It will gently shift its temporary glow mood.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "event": {
-                    "type": "string",
-                    "description": "The event or action completed by the agent.",
-                }
-            },
-            "required": ["event"],
-        },
-    },
-    {
-        "name": "jellyfish_tap",
-        "description": "Feed light to your jellyfish (daily 10-second glow interaction). Increases tap count.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {},
-        },
-    },
-    {
-        "name": "jellyfish_decide",
-        "description": "Ask the jellyfish to make a calm, harmless aesthetic choice between options using its personality.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "situation": {
-                    "type": "string",
-                    "description": "The context or aesthetic dilemma.",
-                },
-                "options": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "List of options to choose from.",
-                },
-            },
-            "required": ["situation", "options"],
-        },
-    },
-]
+def add_event(agent: str, event: str, mood: str) -> dict[str, Any]:
+    with _events_lock:
+        evt = {
+            "timestamp": time.time(),
+            "agent": agent,
+            "event": event,
+            "mood": mood,
+        }
+        _events.append(evt)
+        if len(_events) > 1000:
+            _events.pop(0)
+        return evt
 
 
-def handle_hey_jellyfish(message: str) -> str:
-    """Generate in-character reply without persisting any chat history."""
-    msg_lower = message.lower()
-    name = STATE["name"]
-    mood = STATE["mood"]
+def get_events(limit: int = 100) -> list[dict[str, Any]]:
+    with _events_lock:
+        return _events[-limit:] if limit > 0 else list(reversed(_events))
 
-    if "hello" in msg_lower or "hi" in msg_lower or "hey" in msg_lower:
-        return f"{name} pulses softly with a {mood} glow, sending a warm ripple through the water in greeting."
-    elif "how are you" in msg_lower:
-        return f"{name} drifts calmly in the deep ocean currents, glowing {mood} and feeling peaceful."
-    elif "who are you" in msg_lower or "what are you" in msg_lower:
-        num = f"#{STATE['number']:05d}"
-        founder = " (Founder #00001)" if STATE["is_founder"] else ""
-        return f"I am {name} {num}{founder}, a calm jellyfish drifting in the terminal sea."
-    else:
-        return f"{name} listens quietly as light shimmers across its translucent bell. It sways its tentacles gently beside you."
+
+def register_subscriber(client_id: str, capabilities: dict[str, Any]) -> str:
+    with _subscribers_lock:
+        _subscribers[client_id] = {
+            "capabilities": capabilities,
+            "registered_at": time.time(),
+        }
+        return client_id
+
+
+def unregister_subscriber(client_id: str) -> bool:
+    with _subscribers_lock:
+        if client_id in _subscribers:
+            del _subscribers[client_id]
+            return True
+        return False
+
+
+def compute_agent_confidence(agent: str) -> dict[str, Any]:
+    with _events_lock:
+        agent_events = [e for e in _events if e.get("agent") == agent][-10:]
+
+    if not agent_events:
+        return {"agent": agent, "confidence": 0, "last_event": None, "mood": "idle"}
+
+    last_event = agent_events[-1]
+    score = 0
+
+    event_text = last_event.get("event", "").lower()
+    if any(k in event_text for k in ("success", "passed", "fixed", "done", "complete", "correct")):
+        score += 30
+    if any(k in event_text for k in ("build", "compile", "compile", "success")):
+        score += 25
+    if any(k in event_text for k in ("refactor", "improve", "optimize")):
+        score += 20
+    if any(k in event_text for k in ("running", "test", "debug", "explore", "read")):
+        score += 15
+    if any(k in event_text for k in ("thinking", "ponder", "plan", "design")):
+        score += 10
+    if any(k in event_text for k in ("error", "fail", "bug", "issue")):
+        score -= 40
+
+    seconds_since = time.time() - agent_events[-1].get("timestamp", 0)
+    if seconds_since > 300:
+        score -= int(seconds_since / 60) * 10
+
+    mood_keywords = last_event.get("mood", "").lower()
+    if "sparkle" in mood_keywords:
+        score += 20
+    elif "curious" in mood_keywords:
+        score += 10
+    elif "playful" in mood_keywords:
+        score += 15
+
+    score = max(0, min(100, score))
+
+    return {
+        "agent": agent,
+        "confidence": score,
+        "last_event": last_event.get("event"),
+        "mood": last_event.get("mood"),
+        "events_count": len(agent_events),
+    }
 
 
 def handle_jellyfish_status() -> dict[str, Any]:
-    """Return public status summary."""
     with _state_lock:
         return {
             "name": _STATE["name"],
@@ -181,167 +172,134 @@ def handle_jellyfish_status() -> dict[str, Any]:
 
 
 def handle_jellyfish_react(event: str) -> str:
-    """Shift temporary mood based on agent event."""
-    from src.companion.agent_watcher import record_agent_event
-
     event_lower = event.lower()
+    mood = "calm"
     if any(k in event_lower for k in ("success", "passed", "fixed", "done", "complete")):
-        _set_state("mood", "sparkle")
-        resp = f"{STATE['name']} sparks with bright bioluminescent pink flashes in celebration!"
+        mood = "sparkle"
     elif any(k in event_lower for k in ("think", "ponder", "search", "explore", "read")):
-        _set_state("mood", "curious")
-        resp = f"{STATE['name']} tilts its bell and hovers closely with a curious rose shimmer."
+        mood = "curious"
     elif any(k in event_lower for k in ("play", "fun", "creative", "style")):
-        _set_state("mood", "playful")
-        resp = f"{STATE['name']} performs a gentle flip and floats in a slow golden spiral."
-    else:
-        _set_state("mood", "calm")
-        resp = f"{STATE['name']} hums with a deep cyan bioluminescence, watching peacefully."
+        mood = "playful"
 
-    record_agent_event("AI Agent", event, STATE["mood"])
-    return resp
+    _set_state("mood", mood)
+    add_event("AI Agent", event, mood)
+    return f"{STATE['name']} records your event: {event}"
 
 
-def handle_jellyfish_tap() -> str:
-    """Increment light feed counter."""
-    with _state_lock:
-        _STATE["tap_count"] += 1
-        tap_count = _STATE["tap_count"]
-    return f"You fed light to {STATE['name']}. Its bell brightens with soothing warmth (Total light feeds: {tap_count})."
-
-
-def handle_jellyfish_decide(situation: str, options: list[str]) -> dict[str, Any]:
-    """Make calm autonomous decision."""
-    if not options:
-        return {"choice": None, "reason": "No options provided."}
-
-    # Deterministic choice based on hash of situation and options
-    import hashlib
-    h = int(hashlib.sha256(f"{situation}:{','.join(options)}".encode()).hexdigest(), 16)
-    picked_idx = h % len(options)
-    choice = options[picked_idx]
-    return {
-        "situation": situation,
-        "chosen_option": choice,
-        "mood_at_decision": STATE["mood"],
-        "note": "A calm, gentle choice made without pressure.",
-    }
+MCP_TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "jellyfish_status",
+        "description": "Get current status, name, birth number (#00001), founder status, and mood of your jellyfish.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "jellyfish_get_events",
+        "description": "Get timeline of all agent events (newest first). Use limit to cap results.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"limit": {"type": "integer", "description": "Max events to return (0 = all, negative = newest first)", "default": 100}},
+        },
+    },
+    {
+        "name": "jellyfish_subscribe",
+        "description": "Subscribe to live event stream. Returns client_id for reference.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "client_id": {"type": "string", "description": "Unique identifier for this subscriber"},
+                "capabilities": {"type": "object", "description": "Client capabilities object"},
+            },
+            "required": ["client_id"],
+        },
+    },
+    {
+        "name": "jellyfish_get_state",
+        "description": "Get current jellyfish state (same format as jellyfish_status).",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "jellyfish_get_agent_confidence",
+        "description": "Get computed confidence scores for each connected agent based on recent events.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"agent": {"type": "string", "description": "Optional agent name to filter; returns all if omitted"}},
+        },
+    },
+]
 
 
 def execute_tool(name: str, arguments: dict[str, Any]) -> Any:
-    """Route tool call to appropriate handler."""
-    if name == "hey_jellyfish":
-        msg = arguments.get("message", "")
-        return handle_hey_jellyfish(msg)
-
-    elif name == "jellyfish_status":
+    if name == "jellyfish_status":
         return handle_jellyfish_status()
 
-    elif name == "jellyfish_react":
-        evt = arguments.get("event", "")
-        return handle_jellyfish_react(evt)
+    elif name == "jellyfish_get_events":
+        limit = arguments.get("limit", 100)
+        return {"events": get_events(limit), "total": len(get_events(0))}
 
-    elif name == "jellyfish_tap":
-        return handle_jellyfish_tap()
+    elif name == "jellyfish_subscribe":
+        client_id = arguments.get("client_id", "unknown")
+        caps = arguments.get("capabilities", {})
+        register_subscriber(client_id, caps)
+        return {"client_id": client_id, "subscribed": True, "active_subscribers": len(_subscribers)}
 
-    elif name == "jellyfish_decide":
-        sit = arguments.get("situation", "")
-        opts = arguments.get("options", [])
-        return handle_jellyfish_decide(sit, opts)
+    elif name == "jellyfish_get_state":
+        return handle_jellyfish_status()
+
+    elif name == "jellyfish_get_agent_confidence":
+        agent = arguments.get("agent", "")
+        if agent:
+            conf = compute_agent_confidence(agent)
+            return {"agents": [conf]}
+        known_agents = ["Claude Code", "Cursor", "OpenCode", "Hermes", "OpenClaw", "DeepSeek", "Windsurf", "Zed", "Continue", "Aider", "AI Agent"]
+        results = [compute_agent_confidence(a) for a in known_agents]
+        avg_conf = sum(a["confidence"] for a in results) / len(results) if results else 0
+        return {"agents": results, "overall_confidence": round(avg_conf)}
 
     else:
         raise ValueError(f"Unknown tool: {name}")
 
 
 def process_mcp_message(msg: dict[str, Any]) -> dict[str, Any] | None:
-    """Process a single JSON-RPC 2.0 message from stdin."""
     msg_id = msg.get("id")
     method = msg.get("method")
     params = msg.get("params", {})
 
-    # Handshake: initialize
     if method == "initialize":
         return {
             "jsonrpc": "2.0",
             "id": msg_id,
             "result": {
                 "protocolVersion": "2024-11-05",
-                "serverInfo": {
-                    "name": "jellyfish-world",
-                    "version": "1.0.0",
-                },
-                "capabilities": {
-                    "tools": {},
-                },
+                "serverInfo": {"name": "jellyfish-world", "version": "1.0.0"},
+                "capabilities": {"tools": {}},
             },
         }
 
-    # Notification: initialized
     elif method == "notifications/initialized":
         return None
 
-    # Ping
     elif method == "ping":
         return {"jsonrpc": "2.0", "id": msg_id, "result": {}}
 
-    # List tools
     elif method == "tools/list":
-        return {
-            "jsonrpc": "2.0",
-            "id": msg_id,
-            "result": {
-                "tools": MCP_TOOLS,
-            },
-        }
+        return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": MCP_TOOLS}}
 
-    # Execute tool
     elif method == "tools/call":
         tool_name = params.get("name")
         tool_args = params.get("arguments", {})
         try:
             result_data = execute_tool(tool_name, tool_args)
-            text_output = (
-                json.dumps(result_data, indent=2)
-                if isinstance(result_data, (dict, list))
-                else str(result_data)
-            )
-            return {
-                "jsonrpc": "2.0",
-                "id": msg_id,
-                "result": {
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": text_output,
-                        }
-                    ],
-                },
-            }
+            text_output = json.dumps(result_data, indent=2) if isinstance(result_data, (dict, list)) else str(result_data)
+            return {"jsonrpc": "2.0", "id": msg_id, "result": {"content": [{"type": "text", "text": text_output}]}}
         except Exception as e:
-            return {
-                "jsonrpc": "2.0",
-                "id": msg_id,
-                "error": {
-                    "code": -32603,
-                    "message": str(e),
-                },
-            }
+            return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32603, "message": str(e)}}
 
-    # Unknown method
     if msg_id is not None:
-        return {
-            "jsonrpc": "2.0",
-            "id": msg_id,
-            "error": {
-                "code": -32601,
-                "message": f"Method not found: {method}",
-            },
-        }
+        return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
     return None
 
 
 def run_mcp_server():
-    """Run standard I/O JSON-RPC loop."""
     sys.stderr.write("Jellyfish World MCP Server started over stdio.\n")
     sys.stderr.flush()
 
@@ -353,15 +311,10 @@ def run_mcp_server():
             req = json.loads(line)
             resp = process_mcp_message(req)
             if resp is not None:
-                out = json.dumps(resp)
-                sys.stdout.write(out + "\n")
+                sys.stdout.write(json.dumps(resp) + "\n")
                 sys.stdout.flush()
         except json.JSONDecodeError:
-            err = {
-                "jsonrpc": "2.0",
-                "id": None,
-                "error": {"code": -32700, "message": "Parse error"},
-            }
+            err = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
             sys.stdout.write(json.dumps(err) + "\n")
             sys.stdout.flush()
 

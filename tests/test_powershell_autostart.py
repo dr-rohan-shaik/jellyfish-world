@@ -17,9 +17,7 @@ def test_block_generation():
     block = generate_powershell_block("C:/python.exe", "C:/jelly.py")
     assert START_MARKER in block
     assert END_MARKER in block
-    assert "JELLY_SEEN" in block
-    assert "vscode" in block
-    assert "greet" in block
+    assert "jellyfish" in block
 
 
 def test_inject_into_empty_content():
