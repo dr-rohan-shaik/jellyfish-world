@@ -1,39 +1,71 @@
 # Jellyfish World 🪼
 
-A calm, cosmetic-driven terminal world where each user owns exactly one AI jellyfish that floats in their terminal and answers when called.
+A calm, cosmetic-driven terminal world where each user owns exactly one AI jellyfish that floats in their terminal and answers when called. Includes a local Jev-style decision engine, MCP bridge for AI agents, and optional cloud registry for sync.
 
-## ⚡ Quick Install
+---
+
+## ⚡ Install
 
 ```powershell
 # From GitHub (latest main)
 pip install git+https://github.com/dr-rohan-shaik/jellyfish-world.git
 
-# Or with optional extras
+# With optional extras
 pip install "jellyfish-world[byok,ws] @ git+https://github.com/dr-rohan-shaik/jellyfish-world.git"
+
+# Local development
+git clone https://github.com/dr-rohan-shaik/jellyfish-world.git
+cd jellyfish-world
+pip install -e .[dev,byok,ws]
 ```
 
 Requires **Python 3.11+**.
 
 ---
 
-## 🪼 Companion Dashboard
-
-To launch the interactive companion dashboard:
+## 🪼 Quick Start
 
 ```powershell
+# 1. Name your jellyfish (first run only)
 jellyfish
+# Type a name when prompted, or it auto-assigns one
+
+# 2. Launch the interactive companion dashboard
+jellyfish
+# Use keys: 1=Status, 2=Watch Agents, 3=Work Options, 4=Feed Light, q=Quit
 ```
 
-### Features Inside the Companion:
-- **🔭 Watch Other Agents**: Type `2` to view real-time activity from **Claude Code, OpenCode, Codex, Hermes, DeepSeek, Windsurf, Zed, Continue, and Aider** reporting via MCP.
-- **🎯 Work Options**: Type `3` to get calm, gentle recommendations for your current workspace.
-- **✨ Feed Light**: Type `4` for your daily tap.
+---
+
+## 🎯 Local Decision Engine (Jev-style)
+
+Ask your jellyfish for typed, calibrated decisions — works completely offline.
+
+```powershell
+# Choice decision (pick from options)
+jelly decide "Which task should I do next?" --options "Refactor auth" "Write tests" "Update docs"
+
+# Boolean decision (yes/no)
+jelly decide "Should I deploy today?"
+
+# Score decision (0.0–1.0 confidence)
+jelly decide "How confident am I this PR is ready?" --type score
+
+# Enum decision (categorical)
+jelly decide "What's the priority?" --type enum --options "Low" "Medium" "High" "Critical"
+
+# Use specific backend
+jelly decide "Should I refactor?" --backend heuristic
+jelly decide "Should I refactor?" --backend onnx
+```
+
+**Output** shows decision, confidence %, explanation, and backend used.
 
 ---
 
 ## 🤖 Universal Agent Bridge (MCP)
 
-Jellyfish World exposes an MCP server over stdio, connecting with any coding assistant:
+Connect any coding agent (Claude Code, OpenCode, Codex, Windsurf, Zed, Continue, Aider, Hermes, DeepSeek) to your jellyfish via MCP over stdio.
 
 ```powershell
 # Check which agents are detected on your machine
@@ -50,16 +82,62 @@ jelly connect continue
 jelly connect aider
 ```
 
-### MCP Tools Exposed
-- `jellyfish_status` — Get current status, name, birth number, founder status, and mood
-- `jellyfish_get_events` — Get timeline of all agent events
-- `jellyfish_subscribe` — Subscribe to live event stream (idempotent)
-- `jellyfish_get_state` — Get current jellyfish state
-- `jellyfish_get_agent_confidence` — Get computed confidence scores for each agent
+### MCP Tools Exposed to Agents
+
+| Tool | Description |
+|------|-------------|
+| `jellyfish_status` | Current status, name, birth number, founder status, mood |
+| `jellyfish_get_events` | Timeline of all agent events |
+| `jellyfish_subscribe` | Subscribe to live event stream (idempotent) |
+| `jellyfish_get_state` | Current jellyfish state |
+| `jellyfish_get_agent_confidence` | Computed confidence scores per agent |
+| `jellyfish_decide` | **Jev-style typed decision** (choice/bool/score/enum) |
+| `jellyfish_login` | Start OAuth registration with registry |
+| `jellyfish_sync` | Push/pull state to/from registry |
+
+Agents can call `jellyfish_decide` directly for local ML decisions without leaving their session.
+
+---
+
+## 🌐 Jellyfish Registry (Cloud Sync)
+
+Optional FastAPI backend for persistent identity, OAuth login, and state sync across machines.
+
+### Deploy the Registry (Docker)
+
+```bash
+cd jellyfish-registry
+docker compose up -d
+# API at http://localhost:8000
+```
+
+### Local Registry Development
+
+```powershell
+cd jellyfish-registry
+pip install -e .
+uvicorn jellyfish_registry.main:app --reload --port 8000
+```
+
+### Register & Sync
+
+```powershell
+# Start OAuth flow (opens browser)
+jelly login --name "Aurelia"
+
+# After browser auth completes, sync state
+jelly sync push          # Push local state to registry
+jelly sync pull          # Pull state from registry
+jelly sync status        # Show sync status & last sync time
+```
+
+**Founder status**: First 100 users (user_id ≤ 100) get founder badge.
 
 ---
 
 ## 🚀 Terminal Autostart
+
+Show jellyfish on every new shell launch.
 
 ```powershell
 # Check autostart status
@@ -67,16 +145,21 @@ jelly autostart status
 
 # Enable autostart (PowerShell)
 jelly autostart on
+
+# Disable autostart
+jelly autostart off
 ```
+
+Works for PowerShell, CMD, Git Bash, WSL.
 
 ---
 
 ## 📊 Persistent Prompt Bar
 
-Show your jellyfish directly in the shell prompt (PS1/PROMPT/fish_prompt):
+Embed jellyfish directly in your shell prompt (PS1/PROMPT/fish_prompt).
 
 ```powershell
-# Emit shell code for your current shell (auto-detect)
+# Auto-detect shell and emit code
 jelly prompt
 
 # Target a specific shell
@@ -89,36 +172,117 @@ jelly prompt --shell powershell
 jelly prompt --compact
 ```
 
+### Add to Your Shell Config
+
+**PowerShell** (`$PROFILE`):
+```powershell
+function prompt { & jelly prompt --shell powershell --compact | Invoke-Expression }
+```
+
+**Bash/Zsh** (`.bashrc` / `.zshrc`):
+```bash
+eval "$(jelly prompt --shell bash --compact)"
+```
+
+**Fish** (`config.fish`):
+```fish
+function fish_prompt
+    jelly prompt --shell fish --compact | source
+end
+```
+
 ---
 
-## 🌐 WebSocket Real-Time Events
+## 🌊 WebSocket Real-Time Events
 
-Stream jellyfish events to any WebSocket client (dashboards, extensions, scripts):
+Stream jellyfish events to dashboards, extensions, or scripts.
 
 ```powershell
 # Start the WebSocket server
 jelly ws --port 8765
 
-# Connect and subscribe (client side)
-# send: {"type": "subscribe", "client_id": "my-dashboard"}
-# send: {"type": "get_state"}
-# send: {"type": "get_events"}
-# send: {"type": "get_confidence"}
+# Client protocol (JSON messages)
+# {"type": "subscribe", "client_id": "my-dashboard"}
+# {"type": "get_state"}
+# {"type": "get_events", "limit": 50}
+# {"type": "get_confidence"}
 ```
 
-Requires the `ws` extra: `pip install jellyfish-world[ws]`
+Requires `ws` extra: `pip install jellyfish-world[ws]`
+
+---
+
+## ⚙️ Configuration
+
+Configuration lives at:
+- Windows: `%APPDATA%\jellyfish\config.json`
+- macOS/Linux: `~/.config/jellyfish/config.json`
+
+```json
+{
+  "name": "Aurelia",
+  "birth_number": "000042",
+  "founder": true,
+  "mood": "calm",
+  "registry_url": "http://localhost:8000",
+  "access_token": "eyJ...",
+  "last_sync": "2026-11-30T12:00:00Z",
+  "number": 15
+}
+```
+
+### Environment Variables
+
+```powershell
+$env:JELLYFISH_REGISTRY_URL = "https://your-registry.example.com"
+$env:AI_PROVIDER = "byok"           # or "smart_scripted"
+$env:OPENAI_API_KEY = "sk-..."
+$env:OPENAI_BASE_URL = "https://api.openai.com/v1"
+$env:AI_MODEL = "gpt-4o-mini"
+```
 
 ---
 
 ## 🧪 Test Suite
 
-Run all automated unit tests:
 ```powershell
-# From a local clone
-git clone https://github.com/dr-rohan-shaik/jellyfish-world.git
-cd jellyfish-world
-pip install -e .[dev,byok,ws]
-pytest tests
+# Run all tests with coverage
+pytest tests --cov=src --cov-report=term-missing
+
+# CI-equivalent checks
+ruff check src tests
+ruff format --check src tests
+mypy src
+pytest tests --cov=src --cov-fail-under=45
 ```
 
-CI runs: `ruff check`, `ruff format --check`, `mypy`, `pytest --cov=src --cov-fail-under=60`
+---
+
+## 📁 Project Structure
+
+```
+jellyfish-world/
+├── src/
+│   ├── ai/              # Decision engine, calibration, model backends
+│   ├── auth/            # OAuth, config, sync with registry
+│   ├── bridge/          # MCP server (stdio JSON-RPC 2.0)
+│   ├── cli/             # `jelly` command entrypoint
+│   ├── companion/       # `jellyfish` dashboard, bar renderer
+│   └── bootstrap.py     # Path setup
+├── jellyfish-registry/  # FastAPI registry backend (subdirectory)
+├── tests/               # Unit tests
+├── .github/workflows/   # CI (ruff, mypy, pytest, coverage)
+└── pyproject.toml       # Build config, ruff, mypy, pytest settings
+```
+
+---
+
+## 🔗 Links
+
+- **Repo**: https://github.com/dr-rohan-shaik/jellyfish-world
+- **Registry Backend**: `./jellyfish-registry/` (subdirectory)
+- **Issues**: https://github.com/dr-rohan-shaik/jellyfish-world/issues
+
+---
+
+*Calm computing. One jellyfish per human.*
