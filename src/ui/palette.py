@@ -5,6 +5,7 @@ Supports:
 - Dynamic mood glow colors.
 - Automatic NO_COLOR and REDUCED_MOTION environment detection.
 """
+
 from __future__ import annotations
 
 import os
@@ -29,6 +30,7 @@ def is_reduced_motion() -> bool:
 @dataclass(frozen=True)
 class Palette:
     """Core color palette constants."""
+
     # Deep ocean colors
     NAVY: str = "#0b132b"
     DEEP_BLUE: str = "#1c2541"
@@ -68,24 +70,28 @@ def get_mood_color(mood: str) -> str:
 def get_theme() -> Theme:
     """Construct Rich Theme matching Jellyfish World palette."""
     if is_no_color():
-        return Theme({
-            "jelly.glow": Style(),
-            "jelly.body": Style(),
-            "jelly.founder": Style(bold=True),
-            "jelly.accessory": Style(),
-            "jelly.speech": Style(),
-            "jelly.hint": Style(dim=True),
-            "jelly.water": Style(dim=True),
-        })
+        return Theme(
+            {
+                "jelly.glow": Style(),
+                "jelly.body": Style(),
+                "jelly.founder": Style(bold=True),
+                "jelly.accessory": Style(),
+                "jelly.speech": Style(),
+                "jelly.hint": Style(dim=True),
+                "jelly.water": Style(dim=True),
+            }
+        )
 
-    return Theme({
-        "jelly.glow": Style(color=Palette.CYAN),
-        "jelly.body": Style(color=Palette.ELECTRIC_CYAN, bold=True),
-        "jelly.founder": Style(color=Palette.GOLD, bold=True),
-        "jelly.accessory": Style(color=Palette.GOLD),
-        "jelly.speech": Style(color=Palette.WHITE, italic=True),
-        "jelly.hint": Style(color=Palette.DIM),
-        "jelly.water": Style(color=Palette.MID_BLUE),
-        "jelly.pink": Style(color=Palette.PINK),
-        "jelly.gold": Style(color=Palette.GOLD, bold=True),
-    })
+    return Theme(
+        {
+            "jelly.glow": Style(color=Palette.CYAN),
+            "jelly.body": Style(color=Palette.ELECTRIC_CYAN, bold=True),
+            "jelly.founder": Style(color=Palette.GOLD, bold=True),
+            "jelly.accessory": Style(color=Palette.GOLD),
+            "jelly.speech": Style(color=Palette.WHITE, italic=True),
+            "jelly.hint": Style(color=Palette.DIM),
+            "jelly.water": Style(color=Palette.MID_BLUE),
+            "jelly.pink": Style(color=Palette.PINK),
+            "jelly.gold": Style(color=Palette.GOLD, bold=True),
+        }
+    )

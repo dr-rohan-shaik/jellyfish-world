@@ -6,6 +6,7 @@ Coordinates:
 - Optional BYOK remote endpoints (with automatic offline fallback)
 - Strict locked-rule guardrail enforcement
 """
+
 from __future__ import annotations
 
 import logging
@@ -45,6 +46,7 @@ def query_jellyfish_ai(
     if provider == "byok" and api_key:
         try:
             import httpx
+
             base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
             model = os.environ.get("AI_MODEL", "gpt-4o-mini")
 

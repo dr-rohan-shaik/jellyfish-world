@@ -1,4 +1,5 @@
 """Zsh-specific autostart script injection for Jellyfish World."""
+
 from __future__ import annotations
 
 import datetime

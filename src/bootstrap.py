@@ -3,6 +3,7 @@
 Ensures the project root is on sys.path for all entry points.
 This module should be imported first by all CLI entry points.
 """
+
 from __future__ import annotations
 
 import sys

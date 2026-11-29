@@ -1,0 +1,3 @@
+[console_scripts]
+jelly = src.cli.jelly:main
+jellyfish = src.companion.session:main

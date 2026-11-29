@@ -3,12 +3,11 @@
 Usage:
     jellyfish                     -> Launches interactive floating companion dashboard
 """
+
 from __future__ import annotations
 
 import shutil
-import sys
 import time
-from pathlib import Path
 
 from rich.console import Console
 from rich.panel import Panel
@@ -27,11 +26,13 @@ ensure_project_root_on_path()
 
 def chat_loop(console: Console, jelly_name: str, mood: str) -> None:
     """Interactive continuous chat mode."""
-    console.print(Panel(
-        f"[bold {Palette.CYAN}]💬 Whispering to {jelly_name}...[/bold {Palette.CYAN}]\n"
-        f"[dim]Type your message and press Enter. Type 'back' or press Enter on empty line to return to menu.[/dim]",
-        border_style=Palette.CYAN,
-    ))
+    console.print(
+        Panel(
+            f"[bold {Palette.CYAN}]💬 Whispering to {jelly_name}...[/bold {Palette.CYAN}]\n"
+            f"[dim]Type your message and press Enter. Type 'back' or press Enter on empty line to return to menu.[/dim]",
+            border_style=Palette.CYAN,
+        )
+    )
 
     while True:
         try:
@@ -44,7 +45,9 @@ def chat_loop(console: Console, jelly_name: str, mood: str) -> None:
 
         reply = respond_to_owner(msg, jelly_name, mood)
         founder_tag = f" [bold {Palette.GOLD}](#00001 ★ FOUNDER)[/]" if STATE["is_founder"] else ""
-        console.print(f"[bold {Palette.ELECTRIC_CYAN}]{jelly_name}[/]{founder_tag}: [italic {Palette.WHITE}]{reply.replace(jelly_name + ': ', '')}[/]")
+        console.print(
+            f"[bold {Palette.ELECTRIC_CYAN}]{jelly_name}[/]{founder_tag}: [italic {Palette.WHITE}]{reply.replace(jelly_name + ': ', '')}[/]"
+        )
 
 
 def run_companion_session() -> None:
@@ -76,21 +79,25 @@ def run_companion_session() -> None:
         console.print(card)
 
         # Options Menu
-        console.print(Panel(
-            f"[bold {Palette.CYAN}][1][/] 💬 Chat with {STATE['name']} (Interactive chat mode)\n"
-            f"[bold {Palette.CYAN}][2][/] 🔭 Watch Other Agents (Live feeds from external agents)\n"
-            f"[bold {Palette.CYAN}][3][/] 🎯 Work Options & Decisions (Calm choices for current tasks)\n"
-            f"[bold {Palette.CYAN}][4][/] ✨ Feed Light (Daily Tap)\n"
-            f"[bold {Palette.CYAN}][q][/] 🌊 Return peacefully to shell",
-            title="Calm Companion Menu",
-            border_style=Palette.MID_BLUE,
-            width=min(cols - 2, 56),
-        ))
+        console.print(
+            Panel(
+                f"[bold {Palette.CYAN}][1][/] 💬 Chat with {STATE['name']} (Interactive chat mode)\n"
+                f"[bold {Palette.CYAN}][2][/] 🔭 Watch Other Agents (Live feeds from external agents)\n"
+                f"[bold {Palette.CYAN}][3][/] 🎯 Work Options & Decisions (Calm choices for current tasks)\n"
+                f"[bold {Palette.CYAN}][4][/] ✨ Feed Light (Daily Tap)\n"
+                f"[bold {Palette.CYAN}][q][/] 🌊 Return peacefully to shell",
+                title="Calm Companion Menu",
+                border_style=Palette.MID_BLUE,
+                width=min(cols - 2, 56),
+            )
+        )
 
         try:
             choice = input("\nJellyfish > ").strip()
         except (KeyboardInterrupt, EOFError):
-            console.print("\n[dim]Aurelia drifts gently back into the ocean depths. See you soon![/dim]\n")
+            console.print(
+                "\n[dim]Aurelia drifts gently back into the ocean depths. See you soon![/dim]\n"
+            )
             break
 
         if not choice:
@@ -98,7 +105,9 @@ def run_companion_session() -> None:
             continue
 
         if choice.lower() in ("q", "quit", "exit"):
-            console.print("\n[dim]Aurelia drifts gently back into the ocean depths. See you soon![/dim]\n")
+            console.print(
+                "\n[dim]Aurelia drifts gently back into the ocean depths. See you soon![/dim]\n"
+            )
             break
 
         # 1. Chat Mode
@@ -109,18 +118,27 @@ def run_companion_session() -> None:
         elif choice == "2":
             table = render_agent_watcher_table()
             console.print(table)
-            console.print("\n[dim]External agents (Claude Code, OpenCode, Hermes, DeepSeek) report here via MCP.[/dim]")
+            console.print(
+                "\n[dim]External agents (Claude Code, OpenCode, Hermes, DeepSeek) report here via MCP.[/dim]"
+            )
             input("\nPress Enter to return to menu...")
 
         # 3. Work Options & Decisions
         elif choice == "3":
             options = generate_work_options()
-            console.print(Panel(
-                f"[bold {Palette.GOLD}]Calm Guidance for Current Work:[/bold {Palette.GOLD}]\n\n" +
-                "\n".join([f"[bold cyan]{o['letter']}.[/bold cyan] [bold]{o['title']}:[/bold] {o['desc']}" for o in options]),
-                title="Current Work Options",
-                border_style=Palette.CYAN,
-            ))
+            console.print(
+                Panel(
+                    f"[bold {Palette.GOLD}]Calm Guidance for Current Work:[/bold {Palette.GOLD}]\n\n"
+                    + "\n".join(
+                        [
+                            f"[bold cyan]{o['letter']}.[/bold cyan] [bold]{o['title']}:[/bold] {o['desc']}"
+                            for o in options
+                        ]
+                    ),
+                    title="Current Work Options",
+                    border_style=Palette.CYAN,
+                )
+            )
             opt_pick = input("\nChoose an option (A/B/C or Enter to return): ").strip().upper()
             if opt_pick == "A":
                 speech_msg = "Focus softly on your code flow. Steady currents carry great work."
@@ -136,15 +154,21 @@ def run_companion_session() -> None:
         elif choice == "4":
             STATE["tap_count"] += 1
             STATE["mood"] = "sparkle"
-            console.print(f"\n[bold {Palette.PINK}]✨ You fed light to {STATE['name']}. Its bell glows warm pink! (Total taps: {STATE['tap_count']})[/]\n")
+            console.print(
+                f"\n[bold {Palette.PINK}]✨ You fed light to {STATE['name']}. Its bell glows warm pink! (Total taps: {STATE['tap_count']})[/]\n"
+            )
             speech_msg = f"Thank you for feeding me light! Total taps: {STATE['tap_count']} ✨"
             time.sleep(1.2)
 
         else:
             # Direct chat input right from menu
             reply = respond_to_owner(choice, STATE["name"], STATE["mood"])
-            founder_tag = f" [bold {Palette.GOLD}](#00001 ★ FOUNDER)[/]" if STATE["is_founder"] else ""
-            console.print(f"\n[bold {Palette.ELECTRIC_CYAN}]{STATE['name']}[/]{founder_tag}: [italic {Palette.WHITE}]{reply.replace(STATE['name'] + ': ', '')}[/]\n")
+            founder_tag = (
+                f" [bold {Palette.GOLD}](#00001 ★ FOUNDER)[/]" if STATE["is_founder"] else ""
+            )
+            console.print(
+                f"\n[bold {Palette.ELECTRIC_CYAN}]{STATE['name']}[/]{founder_tag}: [italic {Palette.WHITE}]{reply.replace(STATE['name'] + ': ', '')}[/]\n"
+            )
             speech_msg = reply
             frame_idx = (frame_idx + 1) % 4
             input("Press Enter to continue...")

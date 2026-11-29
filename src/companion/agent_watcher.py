@@ -9,6 +9,7 @@ Monitors real-time activity and events from connected AI agents:
 
 Tracks what agents are doing and reflects their progress in the jellyfish's mood.
 """
+
 from __future__ import annotations
 
 import datetime

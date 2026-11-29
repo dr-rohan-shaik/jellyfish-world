@@ -1,12 +1,11 @@
 """Unit tests for MCP Server (jellyfish_status + new tools after cleanup)."""
+
 import json
 
 from src.bridge.mcp_server import (
-    STATE,
-    process_mcp_message,
-    get_events,
-    compute_agent_confidence,
     add_event,
+    compute_agent_confidence,
+    process_mcp_message,
 )
 
 

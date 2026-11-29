@@ -1,4 +1,5 @@
 """Unit tests for Smart Conversational & Decision Engine."""
+
 from src.ai.adapter import query_jellyfish_ai
 from src.ai.decision_engine import decide_choice, extract_options, is_decision_query
 
@@ -34,13 +35,18 @@ def test_decide_choice():
 def test_query_jellyfish_decision_resolution():
     reply = query_jellyfish_ai("decide something to eat chicken, fish", "Aurelia", "calm")
     assert "chicken" in reply.lower() or "fish" in reply.lower()
-    assert "confidence" in reply.lower() or "bell drifts" in reply.lower() or "glow" in reply.lower()
+    assert (
+        "confidence" in reply.lower() or "bell drifts" in reply.lower() or "glow" in reply.lower()
+    )
 
 
 def test_query_jellyfish_calm_thoughts():
     reply = query_jellyfish_ai("give me some calm thoughts", "Aurelia", "calm")
     assert len(reply) > 20
-    assert any(w in reply.lower() for w in ["water", "breath", "float", "deep", "calm", "stillness", "ocean"])
+    assert any(
+        w in reply.lower()
+        for w in ["water", "breath", "float", "deep", "calm", "stillness", "ocean"]
+    )
 
 
 def test_query_jellyfish_bug_advice():

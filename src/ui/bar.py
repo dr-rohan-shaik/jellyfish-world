@@ -4,6 +4,7 @@ Provides:
 - emit_prompt_code(): Output shell code for PS1/PROMPT integration
 - run_bar(): Run interactive status bar (legacy)
 """
+
 from __future__ import annotations
 
 import shutil
@@ -16,9 +17,9 @@ from rich.console import Console
 from rich.live import Live
 from rich.theme import Theme
 
-from src.bridge.mcp_server import _state_lock, get_events, _STATE
+from src.bridge.mcp_server import _STATE, _state_lock, get_events
 from src.companion.bar_renderer import BarConfig, BarRenderer, MoodGlyph
-from src.ui.palette import is_no_color, get_theme
+from src.ui.palette import get_theme, is_no_color
 
 
 class StatusBar:
@@ -238,11 +239,7 @@ def emit_prompt_code(
     elif shell == "fish":
         # Fish function - escape single quotes
         escaped_text = prompt_text.replace("'", "\\'")
-        output = (
-            "function fish_prompt\n"
-            f"    echo -n '{escaped_text} > '\n"
-            "end"
-        )
+        output = f"function fish_prompt\n    echo -n '{escaped_text} > '\nend"
     else:  # bash / zsh
         newline_prefix = "\\n" if position == "bottom" else ""
         # Escape single quotes in prompt_text for bash/zsh
@@ -256,10 +253,14 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description="Persistent Jellyfish Terminal Bar")
-    parser.add_argument("--position", choices=["top", "bottom"], default="bottom", help="Bar position")
+    parser.add_argument(
+        "--position", choices=["top", "bottom"], default="bottom", help="Bar position"
+    )
     parser.add_argument("--interval", type=float, default=1.0, help="Update interval in seconds")
     parser.add_argument("--compact", action="store_true", help="Compact single-line mode")
-    parser.add_argument("--sections", type=str, help="Comma-separated sections (identity,git,agents,tests)")
+    parser.add_argument(
+        "--sections", type=str, help="Comma-separated sections (identity,git,agents,tests)"
+    )
 
     args = parser.parse_args()
 

@@ -1,4 +1,5 @@
 """Unit tests for Interactive Companion & Agent Watcher."""
+
 import tempfile
 from pathlib import Path
 

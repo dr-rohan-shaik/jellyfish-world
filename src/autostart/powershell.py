@@ -7,6 +7,7 @@ Safely adds and removes a single marked block:
 
 Always creates a timestamped backup before writing.
 """
+
 from __future__ import annotations
 
 import datetime
@@ -44,7 +45,7 @@ def has_jellyfish_block(content: str) -> bool:
 def generate_powershell_block(python_path: str, cli_path: str) -> str:
     """Generate the exact block to insert into $PROFILE."""
     py = str(python_path).replace("\\", "/")
-    cli = str(cli_path).replace("\\", "/")
+    str(cli_path).replace("\\", "/")
     companion = str(Path(cli_path).parent.parent / "companion" / "session.py").replace("\\", "/")
     return (
         f"{START_MARKER}\n"

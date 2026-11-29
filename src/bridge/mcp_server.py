@@ -9,6 +9,7 @@ New tools for universal agent support:
 Zero heavy dependencies (uses Python standard library).
 Starts in < 40ms over stdio JSON-RPC 2.0.
 """
+
 from __future__ import annotations
 
 import json
@@ -197,7 +198,13 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "description": "Get timeline of all agent events (newest first). Use limit to cap results.",
         "inputSchema": {
             "type": "object",
-            "properties": {"limit": {"type": "integer", "description": "Max events to return (0 = all, negative = newest first)", "default": 100}},
+            "properties": {
+                "limit": {
+                    "type": "integer",
+                    "description": "Max events to return (0 = all, negative = newest first)",
+                    "default": 100,
+                }
+            },
         },
     },
     {
@@ -206,7 +213,10 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "client_id": {"type": "string", "description": "Unique identifier for this subscriber"},
+                "client_id": {
+                    "type": "string",
+                    "description": "Unique identifier for this subscriber",
+                },
                 "capabilities": {"type": "object", "description": "Client capabilities object"},
             },
             "required": ["client_id"],
@@ -222,7 +232,12 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "description": "Get computed confidence scores for each connected agent based on recent events.",
         "inputSchema": {
             "type": "object",
-            "properties": {"agent": {"type": "string", "description": "Optional agent name to filter; returns all if omitted"}},
+            "properties": {
+                "agent": {
+                    "type": "string",
+                    "description": "Optional agent name to filter; returns all if omitted",
+                }
+            },
         },
     },
 ]
@@ -250,7 +265,19 @@ def execute_tool(name: str, arguments: dict[str, Any]) -> Any:
         if agent:
             conf = compute_agent_confidence(agent)
             return {"agents": [conf]}
-        known_agents = ["Claude Code", "Cursor", "OpenCode", "Hermes", "OpenClaw", "DeepSeek", "Windsurf", "Zed", "Continue", "Aider", "AI Agent"]
+        known_agents = [
+            "Claude Code",
+            "Cursor",
+            "OpenCode",
+            "Hermes",
+            "OpenClaw",
+            "DeepSeek",
+            "Windsurf",
+            "Zed",
+            "Continue",
+            "Aider",
+            "AI Agent",
+        ]
         results = [compute_agent_confidence(a) for a in known_agents]
         avg_conf = sum(a["confidence"] for a in results) / len(results) if results else 0
         return {"agents": results, "overall_confidence": round(avg_conf)}
@@ -289,13 +316,25 @@ def process_mcp_message(msg: dict[str, Any]) -> dict[str, Any] | None:
         tool_args = params.get("arguments", {})
         try:
             result_data = execute_tool(tool_name, tool_args)
-            text_output = json.dumps(result_data, indent=2) if isinstance(result_data, (dict, list)) else str(result_data)
-            return {"jsonrpc": "2.0", "id": msg_id, "result": {"content": [{"type": "text", "text": text_output}]}}
+            text_output = (
+                json.dumps(result_data, indent=2)
+                if isinstance(result_data, (dict, list))
+                else str(result_data)
+            )
+            return {
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {"content": [{"type": "text", "text": text_output}]},
+            }
         except Exception as e:
             return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32603, "message": str(e)}}
 
     if msg_id is not None:
-        return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
+        return {
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "error": {"code": -32601, "message": f"Method not found: {method}"},
+        }
     return None
 
 
@@ -314,7 +353,11 @@ def run_mcp_server():
                 sys.stdout.write(json.dumps(resp) + "\n")
                 sys.stdout.flush()
         except json.JSONDecodeError:
-            err = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+            err = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": "Parse error"},
+            }
             sys.stdout.write(json.dumps(err) + "\n")
             sys.stdout.flush()
 

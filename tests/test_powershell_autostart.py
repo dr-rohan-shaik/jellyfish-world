@@ -1,4 +1,5 @@
 """Unit tests for PowerShell profile injection, backup, and clean removal."""
+
 from pathlib import Path
 
 from src.autostart.powershell import (

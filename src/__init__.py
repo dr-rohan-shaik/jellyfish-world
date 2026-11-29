@@ -10,7 +10,7 @@ from src.companion.agent_watcher import (
     render_agent_watcher_table,
 )
 from src.companion.chat import respond_to_owner
-from src.companion.session import handle_direct_message, run_companion_session
+from src.companion.session import run_companion_session
 from src.companion.work_context import generate_work_options, get_git_status_summary
 from src.core.cosmetics import CosmeticItem, apply_cosmetics_to_frame, load_cosmetics_catalog
 from src.ui.ascii_art import get_animated_frame, render_jellyfish_card
@@ -29,7 +29,6 @@ __all__ = [
     "record_agent_event",
     "render_agent_watcher_table",
     "respond_to_owner",
-    "handle_direct_message",
     "run_companion_session",
     "generate_work_options",
     "get_git_status_summary",

@@ -6,6 +6,7 @@ Implements:
 - jelly autostart off [--yes]
 - jelly prompt --shell bash|zsh|fish|auto --enable/--disable
 """
+
 from __future__ import annotations
 
 import sys
@@ -19,15 +20,16 @@ from src.autostart.bash import (
     disable_shell_prompt,
     enable_shell_prompt,
     get_bash_config_paths,
-    is_shell_prompt_enabled,
 )
 from src.autostart.fish import disable_fish_prompt, enable_fish_prompt, is_fish_prompt_enabled
 from src.autostart.powershell import (
     apply_powershell_autostart,
     generate_powershell_block,
-    has_jellyfish_block as has_ps_block,
     locate_active_profile,
     remove_powershell_autostart,
+)
+from src.autostart.powershell import (
+    has_jellyfish_block as has_ps_block,
 )
 from src.autostart.zsh import disable_zsh_prompt, enable_zsh_prompt, is_zsh_prompt_enabled
 from src.ui.palette import Palette
@@ -61,7 +63,9 @@ def show_status(console: Console) -> None:
 
     fish_active = is_fish_prompt_enabled()
     fish_path = str(Path.home() / ".config" / "fish" / "config.fish")
-    fish_status = "[bold green]ENABLED[/bold green]" if fish_active else "[dim red]DISABLED[/dim red]"
+    fish_status = (
+        "[bold green]ENABLED[/bold green]" if fish_active else "[dim red]DISABLED[/dim red]"
+    )
     table.add_row("Fish", fish_path, fish_status)
 
     console.print(table)
@@ -72,24 +76,30 @@ def enable_autostart(console: Console, assume_yes: bool = False) -> bool:
     ps_profile = locate_active_profile()
     ps_block = generate_powershell_block(py_path, cli_path)
 
-    console.print(Panel(
-        f"[bold cyan]Planned Changes for Terminal Autostart:[/bold cyan]\n\n"
-        f"[bold]PowerShell Profile:[/bold] {ps_profile}\n"
-        f"[dim]Will create a timestamped backup copy before modifying.[/dim]\n"
-        f"Block to insert:\n[green]{ps_block.strip()}[/green]",
-        title="Autostart Confirmation Preview",
-        border_style=Palette.GOLD,
-    ))
+    console.print(
+        Panel(
+            f"[bold cyan]Planned Changes for Terminal Autostart:[/bold cyan]\n\n"
+            f"[bold]PowerShell Profile:[/bold] {ps_profile}\n"
+            f"[dim]Will create a timestamped backup copy before modifying.[/dim]\n"
+            f"Block to insert:\n[green]{ps_block.strip()}[/green]",
+            title="Autostart Confirmation Preview",
+            border_style=Palette.GOLD,
+        )
+    )
 
     if not assume_yes:
-        confirm = input("\nDo you want to apply these changes? (type 'yes' to confirm): ").strip().lower()
+        confirm = (
+            input("\nDo you want to apply these changes? (type 'yes' to confirm): ").strip().lower()
+        )
         if confirm != "yes":
             console.print("[yellow]Operation cancelled by user. No files were modified.[/yellow]")
             return False
 
     success_ps, _, bak_ps = apply_powershell_autostart(ps_profile, py_path, cli_path)
     if success_ps:
-        console.print(f"[green]✓[/green] PowerShell profile updated. Backup saved to: [dim]{bak_ps}[/dim]")
+        console.print(
+            f"[green]✓[/green] PowerShell profile updated. Backup saved to: [dim]{bak_ps}[/dim]"
+        )
     else:
         console.print("[red]✗[/red] Failed to update PowerShell profile.")
 
@@ -100,17 +110,23 @@ def enable_autostart(console: Console, assume_yes: bool = False) -> bool:
 def disable_autostart(console: Console, assume_yes: bool = False) -> bool:
     ps_profile = locate_active_profile()
 
-    console.print(Panel(
-        f"[bold cyan]Planned Removal of Terminal Autostart:[/bold cyan]\n\n"
-        f"[bold]PowerShell Profile:[/bold] {ps_profile}\n"
-        f"Will remove block between '# >>> jellyfish' and '# <<< jellyfish'.\n"
-        f"A timestamped backup copy will be created.",
-        title="Autostart Removal Preview",
-        border_style=Palette.GOLD,
-    ))
+    console.print(
+        Panel(
+            f"[bold cyan]Planned Removal of Terminal Autostart:[/bold cyan]\n\n"
+            f"[bold]PowerShell Profile:[/bold] {ps_profile}\n"
+            f"Will remove block between '# >>> jellyfish' and '# <<< jellyfish'.\n"
+            f"A timestamped backup copy will be created.",
+            title="Autostart Removal Preview",
+            border_style=Palette.GOLD,
+        )
+    )
 
     if not assume_yes:
-        confirm = input("\nDo you want to proceed with removal? (type 'yes' to confirm): ").strip().lower()
+        confirm = (
+            input("\nDo you want to proceed with removal? (type 'yes' to confirm): ")
+            .strip()
+            .lower()
+        )
         if confirm != "yes":
             console.print("[yellow]Operation cancelled by user. No changes made.[/yellow]")
             return False
@@ -118,7 +134,9 @@ def disable_autostart(console: Console, assume_yes: bool = False) -> bool:
     if ps_profile.exists():
         success_ps, _, bak_ps = remove_powershell_autostart(ps_profile)
         if success_ps:
-            console.print(f"[green]✓[/green] Removed jellyfish block from PowerShell profile. Backup: [dim]{bak_ps}[/dim]")
+            console.print(
+                f"[green]✓[/green] Removed jellyfish block from PowerShell profile. Backup: [dim]{bak_ps}[/dim]"
+            )
         else:
             console.print("[dim]PowerShell profile had no active jellyfish block.[/dim]")
 

@@ -13,6 +13,7 @@ Clients can subscribe via WebSocket to receive:
 - State changes
 - Confidence updates
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -37,6 +38,7 @@ from src.bridge.mcp_server import (
 @dataclass
 class ClientConnection:
     """Represents a connected WebSocket client."""
+
     websocket: Any
     client_id: str = ""
     connected_at: float = 0.0
@@ -135,17 +137,20 @@ async def handle_websocket(websocket: Any) -> None:
                 client_id = data.get("client_id", f"client_{time.time()}")
                 ws_server = get_websocket_server()
                 conn = await ws_server.register(websocket, client_id)
-                await ws_server.send_to_client(conn, {
-                    "type": "subscribed",
-                    "client_id": client_id,
-                    "active_connections": await ws_server.get_connection_count(),
-                })
+                await ws_server.send_to_client(
+                    conn,
+                    {
+                        "type": "subscribed",
+                        "client_id": client_id,
+                        "active_connections": await ws_server.get_connection_count(),
+                    },
+                )
 
             elif msg_type == "unsubscribe":
                 client_id = data.get("client_id", "")
                 if client_id:
                     ws_server = get_websocket_server()
-                    for cid, conn in list(ws_server.connections.items()):
+                    for _cid, conn in list(ws_server.connections.items()):
                         if conn.client_id == client_id:
                             await ws_server.unregister(conn)
                             break
@@ -156,23 +161,31 @@ async def handle_websocket(websocket: Any) -> None:
             elif msg_type == "get_state":
                 with _state_lock:
                     state_copy = dict(_STATE)
-                await websocket.send(json.dumps({
-                    "type": "state",
-                    "data": {
-                        "name": state_copy.get("name"),
-                        "number": f"#{state_copy.get('number', 0):05d}",
-                        "mood": state_copy.get("mood"),
-                        "tap_count": state_copy.get("tap_count"),
-                        "is_founder": state_copy.get("is_founder", False),
-                    }
-                }))
+                await websocket.send(
+                    json.dumps(
+                        {
+                            "type": "state",
+                            "data": {
+                                "name": state_copy.get("name"),
+                                "number": f"#{state_copy.get('number', 0):05d}",
+                                "mood": state_copy.get("mood"),
+                                "tap_count": state_copy.get("tap_count"),
+                                "is_founder": state_copy.get("is_founder", False),
+                            },
+                        }
+                    )
+                )
 
             elif msg_type == "get_events":
                 events = get_events(100)
-                await websocket.send(json.dumps({
-                    "type": "events",
-                    "events": events,
-                }))
+                await websocket.send(
+                    json.dumps(
+                        {
+                            "type": "events",
+                            "events": events,
+                        }
+                    )
+                )
 
             elif msg_type == "get_confidence":
                 agent = data.get("agent")
@@ -181,31 +194,50 @@ async def handle_websocket(websocket: Any) -> None:
                     results = [conf]
                     overall = conf["confidence"]
                 else:
-                    known = ["Claude Code", "Cursor", "OpenCode", "Hermes", "OpenClaw", "DeepSeek",
-                           "Windsurf", "Zed", "Continue", "Aider", "AI Agent"]
+                    known = [
+                        "Claude Code",
+                        "Cursor",
+                        "OpenCode",
+                        "Hermes",
+                        "OpenClaw",
+                        "DeepSeek",
+                        "Windsurf",
+                        "Zed",
+                        "Continue",
+                        "Aider",
+                        "AI Agent",
+                    ]
                     results = [compute_agent_confidence(a) for a in known]
                     overall = sum(a["confidence"] for a in results) / len(results) if results else 0
-                await websocket.send(json.dumps({
-                    "type": "confidence",
-                    "agents": results,
-                    "overall_confidence": round(overall),
-                }))
+                await websocket.send(
+                    json.dumps(
+                        {
+                            "type": "confidence",
+                            "agents": results,
+                            "overall_confidence": round(overall),
+                        }
+                    )
+                )
 
             elif msg_type == "tap":
                 with _state_lock:
                     _STATE["tap_count"] += 1
                     _STATE["mood"] = "sparkle"
-                await websocket.send(json.dumps({
-                    "type": "tapped",
-                    "tap_count": _STATE["tap_count"],
-                    "mood": _STATE["mood"],
-                }))
+                await websocket.send(
+                    json.dumps(
+                        {
+                            "type": "tapped",
+                            "tap_count": _STATE["tap_count"],
+                            "mood": _STATE["mood"],
+                        }
+                    )
+                )
 
     except Exception as e:
         print(f"[WS] Error handling connection: {e}", file=sys.stderr)
     finally:
         if client_id and _wss:
-            for cid, conn in list(_wss.connections.items()):
+            for _cid, conn in list(_wss.connections.items()):
                 if conn.client_id == client_id:
                     await _wss.unregister(conn)
                     break
@@ -231,7 +263,7 @@ async def run_websocket_server(host: str = "127.0.0.1", port: int = 8765) -> Non
     _wss._running = True
 
     try:
-        import websockets
+        import websockets  # noqa: F401
         from websockets.asyncio.server import serve
 
         async def handler(websocket):
@@ -242,8 +274,14 @@ async def run_websocket_server(host: str = "127.0.0.1", port: int = 8765) -> Non
             while _wss._running:
                 await asyncio.sleep(1)
     except ImportError:
-        print("[WS] 'websockets' package not installed. Install with: pip install websockets", file=sys.stderr)
-        print("[WS] Running in fallback mode - events will be logged but not broadcast via WebSocket.", file=sys.stderr)
+        print(
+            "[WS] 'websockets' package not installed. Install with: pip install websockets",
+            file=sys.stderr,
+        )
+        print(
+            "[WS] Running in fallback mode - events will be logged but not broadcast via WebSocket.",
+            file=sys.stderr,
+        )
         _wss._running = False
     except Exception as e:
         print(f"[WS] Server error: {e}", file=sys.stderr)
@@ -262,7 +300,7 @@ if __name__ == "__main__":
     port = int(os.environ.get("JELLY_WS_PORT", "8765"))
 
     try:
-        import websockets
+        import websockets  # noqa: F401
     except ImportError:
         print("[WS] Install websockets: pip install websockets", file=sys.stderr)
         sys.exit(1)

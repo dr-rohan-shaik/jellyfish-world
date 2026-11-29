@@ -7,6 +7,7 @@ Implements:
 - Founders gold glow.
 - Responsive scaling for 40x20 Termux up to 80x24 desktop terminals.
 """
+
 from __future__ import annotations
 
 from rich.align import Align
@@ -117,7 +118,9 @@ def get_animated_frame(
     top_pad = drift_offset if include_drift else 1
     bottom_pad = (MAX_DRIFT - top_pad) if include_drift else 1
 
-    all_lines = ([" " * FRAME_WIDTH] * top_pad) + composited_lines + ([" " * FRAME_WIDTH] * bottom_pad)
+    all_lines = (
+        ([" " * FRAME_WIDTH] * top_pad) + composited_lines + ([" " * FRAME_WIDTH] * bottom_pad)
+    )
 
     # Build styled text
     mood_color = get_mood_color(mood)
@@ -162,7 +165,11 @@ def render_jellyfish_card(
     """Render the full home view card containing the jellyfish, headers, speech, and hint."""
     num_str = f"#{number:05d}"
     founder_badge = " ★ FOUNDER" if is_founder else ""
-    title_str = f"[bold {Palette.GOLD}]{name} {num_str}{founder_badge}[/]" if is_founder else f"[bold {Palette.ELECTRIC_CYAN}]{name}[/] [dim]{num_str}[/]"
+    title_str = (
+        f"[bold {Palette.GOLD}]{name} {num_str}{founder_badge}[/]"
+        if is_founder
+        else f"[bold {Palette.ELECTRIC_CYAN}]{name}[/] [dim]{num_str}[/]"
+    )
 
     jelly_text = get_animated_frame(
         frame_idx=frame_idx,

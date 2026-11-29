@@ -1,4 +1,5 @@
 """CLI Manager for Universal Agent Bridge (`jelly connect` and `jelly disconnect`)."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -18,8 +19,17 @@ from src.bridge.auto_connect import (
 )
 from src.ui.palette import Palette
 
-
-SUPPORTED_AGENTS = ["all", "status", "claude", "cursor", "opencode", "windsurf", "zed", "continue", "aider"]
+SUPPORTED_AGENTS = [
+    "all",
+    "status",
+    "claude",
+    "cursor",
+    "opencode",
+    "windsurf",
+    "zed",
+    "continue",
+    "aider",
+]
 
 
 def show_bridge_status(console: Console) -> None:
@@ -52,7 +62,9 @@ def show_bridge_status(console: Console) -> None:
 
 
 def run_connect(console: Console, target: str = "all") -> None:
-    console.print(f"[bold cyan]Connecting Jellyfish World to '{target}' agents via MCP...[/bold cyan]\n")
+    console.print(
+        f"[bold cyan]Connecting Jellyfish World to '{target}' agents via MCP...[/bold cyan]\n"
+    )
     repo_root = Path(__file__).resolve().parent.parent.parent
     py_path, cli_path = get_default_paths()
 
@@ -66,7 +78,9 @@ def run_connect(console: Console, target: str = "all") -> None:
             agent = r["agent"].capitalize()
             if r["success"]:
                 bak_info = f" (Backup: {r['backup'].name})" if r["backup"] else ""
-                console.print(f"[green]✓[/green] [bold]{agent}[/bold] connected at: [dim]{r['path']}[/dim]{bak_info}")
+                console.print(
+                    f"[green]✓[/green] [bold]{agent}[/bold] connected at: [dim]{r['path']}[/dim]{bak_info}"
+                )
             else:
                 console.print(f"[yellow]![/yellow] {agent}: {r['message']}")
     elif target.lower() == "status":
@@ -74,7 +88,9 @@ def run_connect(console: Console, target: str = "all") -> None:
         return
     else:
         if target.lower() not in [a for a in SUPPORTED_AGENTS if a != "all"]:
-            console.print(f"[red]Unknown agent '{target}'. Available: {', '.join(SUPPORTED_AGENTS)}[/red]")
+            console.print(
+                f"[red]Unknown agent '{target}'. Available: {', '.join(SUPPORTED_AGENTS)}[/red]"
+            )
             return
 
         targets = get_agent_config_targets()
@@ -85,23 +101,31 @@ def run_connect(console: Console, target: str = "all") -> None:
 
         target_path = next((p for p in matched if p.exists()), matched[0])
 
-        from src.bridge.auto_connect import inject_mcp_into_yaml, YAML_AVAILABLE
+        from src.bridge.auto_connect import YAML_AVAILABLE, inject_mcp_into_yaml
 
         if target.lower() in ("continue", "aider") and target_path.suffix in (".yaml", ".yml"):
             if not YAML_AVAILABLE:
-                console.print(f"[yellow]![/yellow] {target}: PyYAML required for YAML configs. Install with: pip install pyyaml[/yellow]")
+                console.print(
+                    f"[yellow]![/yellow] {target}: PyYAML required for YAML configs. Install with: pip install pyyaml[/yellow]"
+                )
                 return
             ok, msg, bak = inject_mcp_into_yaml(target_path, py_path, cli_path)
         else:
             ok, msg, bak = inject_mcp_into_json(target_path, py_path, cli_path)
 
         if ok:
-            console.print(f"[green]✓[/green] [bold]{target.capitalize()}[/bold] connected at: [dim]{target_path}[/dim]")
+            console.print(
+                f"[green]✓[/green] [bold]{target.capitalize()}[/bold] connected at: [dim]{target_path}[/dim]"
+            )
         else:
             console.print(f"[red]✗ Failed to connect {target}: {msg}[/red]")
 
-    console.print("\n[bold green]All agents can now call your jellyfish directly via MCP tools![/bold green]")
-    console.print("[dim]Tools exposed: jellyfish_status, jellyfish_get_events, jellyfish_subscribe, jellyfish_get_state, jellyfish_get_agent_confidence[/dim]")
+    console.print(
+        "\n[bold green]All agents can now call your jellyfish directly via MCP tools![/bold green]"
+    )
+    console.print(
+        "[dim]Tools exposed: jellyfish_status, jellyfish_get_events, jellyfish_subscribe, jellyfish_get_state, jellyfish_get_agent_confidence[/dim]"
+    )
 
 
 def run_disconnect(console: Console, target: str = "all") -> None:
@@ -111,7 +135,9 @@ def run_disconnect(console: Console, target: str = "all") -> None:
         for r in reports:
             agent = r["agent"].capitalize()
             if r["success"]:
-                console.print(f"[green]✓[/green] Disconnected from [bold]{agent}[/bold] ([dim]{r['path']}[/dim])")
+                console.print(
+                    f"[green]✓[/green] Disconnected from [bold]{agent}[/bold] ([dim]{r['path']}[/dim])"
+                )
             else:
                 console.print(f"[dim]{agent}: {r['message']}[/dim]")
     else:
@@ -127,7 +153,7 @@ def run_disconnect(console: Console, target: str = "all") -> None:
 
         for p in matched:
             if p.exists():
-                from src.bridge.auto_connect import remove_mcp_from_yaml, YAML_AVAILABLE
+                from src.bridge.auto_connect import YAML_AVAILABLE, remove_mcp_from_yaml
 
                 if p.suffix in (".yaml", ".yml"):
                     if not YAML_AVAILABLE:
@@ -138,6 +164,8 @@ def run_disconnect(console: Console, target: str = "all") -> None:
                     ok, msg, _ = remove_mcp_from_json(p)
 
                 if ok:
-                    console.print(f"[green]✓[/green] Disconnected from [bold]{target.capitalize()}[/bold]")
+                    console.print(
+                        f"[green]✓[/green] Disconnected from [bold]{target.capitalize()}[/bold]"
+                    )
                     return
         console.print(f"[dim]No active configuration found for {target}.[/dim]")

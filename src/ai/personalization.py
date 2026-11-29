@@ -3,6 +3,7 @@
 Builds a writer profile from samples and files, enabling style-consistent
 in-character responses that match the user's voice.
 """
+
 from __future__ import annotations
 
 from collections import Counter

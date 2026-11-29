@@ -12,6 +12,7 @@ Strict guardrails:
 4. Never mentions being an AI or language model.
 5. Does NOT store conversation history (locked rules).
 """
+
 from __future__ import annotations
 
 from src.ai.adapter import query_jellyfish_ai

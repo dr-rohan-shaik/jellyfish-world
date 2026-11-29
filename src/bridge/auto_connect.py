@@ -10,6 +10,7 @@ Supports:
 - Continue (via .continue/config.json / Continue.yaml)
 - Aider (via aider-project config files)
 """
+
 from __future__ import annotations
 
 import datetime
@@ -21,7 +22,8 @@ from pathlib import Path
 from typing import Any
 
 try:
-    import yaml
+    import yaml  # type: ignore[import-untyped]
+
     YAML_AVAILABLE = True
 except ImportError:
     YAML_AVAILABLE = False
@@ -94,7 +96,9 @@ def generate_mcp_entry(python_path: str, cli_path: str) -> dict[str, Any]:
     }
 
 
-def inject_mcp_into_json(file_path: Path, python_path: str, cli_path: str) -> tuple[bool, str, Path | None]:
+def inject_mcp_into_json(
+    file_path: Path, python_path: str, cli_path: str
+) -> tuple[bool, str, Path | None]:
     bak = backup_file(file_path) if file_path.exists() else None
     data: dict[str, Any] = {}
 
@@ -120,7 +124,9 @@ def inject_mcp_into_json(file_path: Path, python_path: str, cli_path: str) -> tu
     return True, f"Injected into {file_path}", bak
 
 
-def inject_mcp_into_yaml(file_path: Path, python_path: str, cli_path: str) -> tuple[bool, str, Path | None]:
+def inject_mcp_into_yaml(
+    file_path: Path, python_path: str, cli_path: str
+) -> tuple[bool, str, Path | None]:
     if not YAML_AVAILABLE:
         return False, "PyYAML not installed. Run: pip install pyyaml", None
 
@@ -258,12 +264,14 @@ def scan_agent_status() -> list[dict[str, Any]]:
                     pass
                 break
 
-        results.append({
-            "agent": agent,
-            "installed": found_path is not None,
-            "path": str(found_path) if found_path else None,
-            "connected": has_jelly,
-        })
+        results.append(
+            {
+                "agent": agent,
+                "installed": found_path is not None,
+                "path": str(found_path) if found_path else None,
+                "connected": has_jelly,
+            }
+        )
     return results
 
 
@@ -285,13 +293,15 @@ def connect_all_agents(repo_root: Path | None = None) -> list[dict[str, Any]]:
         else:
             ok, msg, bak = inject_mcp_into_json(target_path, py_path, cli_path)
 
-        reports.append({
-            "agent": agent,
-            "success": ok,
-            "path": target_path,
-            "backup": bak,
-            "message": msg,
-        })
+        reports.append(
+            {
+                "agent": agent,
+                "success": ok,
+                "path": target_path,
+                "backup": bak,
+                "message": msg,
+            }
+        )
 
     return reports
 
@@ -307,12 +317,14 @@ def disconnect_all_agents() -> list[dict[str, Any]]:
                     ok, msg, bak = remove_mcp_from_yaml(p)
                 else:
                     ok, msg, bak = remove_mcp_from_json(p)
-                reports.append({
-                    "agent": agent,
-                    "success": ok,
-                    "path": p,
-                    "backup": bak,
-                    "message": msg,
-                })
+                reports.append(
+                    {
+                        "agent": agent,
+                        "success": ok,
+                        "path": p,
+                        "backup": bak,
+                        "message": msg,
+                    }
+                )
 
     return reports

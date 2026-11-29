@@ -1,11 +1,10 @@
 """Bash/Zsh autostart script injection for Jellyfish World."""
+
 from __future__ import annotations
 
 import datetime
-import os
 import shutil
 from pathlib import Path
-from typing import Any
 
 
 def get_bash_config_paths() -> list[Path]:
@@ -44,7 +43,7 @@ def generate_shell_block(python_path: str, cli_path: str) -> str:
     return (
         f"# >>> jellyfish-prompt\n"
         f"# Jellyfish World prompt bar integration\n"
-        f"if [ -z \"$JELLY_PROMPT\" ]; then\n"
+        f'if [ -z "$JELLY_PROMPT" ]; then\n'
         f"    export JELLY_PROMPT=1\n"
         f'    eval "$("{py}" "{cli}" prompt --shell bash 2>/dev/null)"\n'
         f"fi\n"

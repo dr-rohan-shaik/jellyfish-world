@@ -3,6 +3,7 @@
 Inspects current working directory tasks (git changes, modified files)
 and formulates 3 gentle, pressure-free options for the owner.
 """
+
 from __future__ import annotations
 
 import subprocess

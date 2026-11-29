@@ -3,6 +3,7 @@
 Parses decision queries (e.g. "decide something to eat chicken, fish",
 "pick tea or coffee", "react vs vue") and produces calm, reasoned choices.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -15,8 +16,13 @@ def is_decision_query(text: str) -> bool:
 
     # Explicit decision keywords - must be clear decision requests
     explicit_triggers = [
-        "decide", "choose", "pick", "should i", "which one",
-        "which is better", "preference between",
+        "decide",
+        "choose",
+        "pick",
+        "should i",
+        "which one",
+        "which is better",
+        "preference between",
     ]
     if any(w in lower for w in explicit_triggers):
         return True
@@ -39,7 +45,9 @@ def is_decision_query(text: str) -> bool:
         # Only trigger for very short, clear choice requests (3-6 words typical)
         if 3 <= len(words) <= 6:
             # Exclude conversational "or" usage
-            if not any(w in lower for w in ["maybe", "perhaps", "could", "would", "might", "think", "feel"]):
+            if not any(
+                w in lower for w in ["maybe", "perhaps", "could", "would", "might", "think", "feel"]
+            ):
                 return True
 
     # Comma-separated options only if it looks like a list of alternatives
@@ -117,7 +125,11 @@ def decide_choice(
         return "Stillness", 0.50, "The currents offer no clear path; wait for the tide to turn."
 
     if len(options) == 1:
-        return options[0], 0.95, f"Only {options[0]} floats before us. Trust the current and proceed."
+        return (
+            options[0],
+            0.95,
+            f"Only {options[0]} floats before us. Trust the current and proceed.",
+        )
 
     # Deterministic scoring based on seed hash of the situation and options
     # Use full option text in hash to avoid collisions between different situations

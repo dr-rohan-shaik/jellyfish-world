@@ -5,11 +5,12 @@ Provides:
 - MoodGlyph class for mood-to-glyph mappings
 - BarRenderer class for composing bar content
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from rich.console import Console
 from rich.text import Text
@@ -18,7 +19,7 @@ from rich.theme import Theme
 from src.bridge.mcp_server import STATE, _state_lock
 from src.companion.agent_watcher import get_recent_agent_events
 from src.companion.work_context import get_git_status_summary
-from src.ui.palette import Palette, MOOD_COLORS, is_no_color
+from src.ui.palette import MOOD_COLORS, Palette, is_no_color
 
 
 class MoodGlyph:
@@ -90,14 +91,20 @@ class BarRenderer:
     def _get_console(self) -> Console:
         """Get or create the Rich console."""
         if self._console is None:
-            theme = Theme() if is_no_color() else Theme({
-                "bar.identity": "bold cyan",
-                "bar.mood": "bold",
-                "bar.git": "yellow",
-                "bar.agents": "magenta",
-                "bar.tests": "green",
-                "bar.warning": "red",
-            })
+            theme = (
+                Theme()
+                if is_no_color()
+                else Theme(
+                    {
+                        "bar.identity": "bold cyan",
+                        "bar.mood": "bold",
+                        "bar.git": "yellow",
+                        "bar.agents": "magenta",
+                        "bar.tests": "green",
+                        "bar.warning": "red",
+                    }
+                )
+            )
             self._console = Console(theme=theme, no_color=is_no_color())
         return self._console
 
@@ -189,7 +196,7 @@ class BarRenderer:
         else:
             last_event = events[0] if events else {}
             agent = last_event.get("agent", "Agent")
-            event_text = last_event.get("event", "")[:20]  # Truncate for bar
+            last_event.get("event", "")[:20]  # Truncate for bar
             mood = last_event.get("mood", "calm")
 
             mood_glyph = MoodGlyph.get(mood)
@@ -250,7 +257,12 @@ class BarRenderer:
 
         return text
 
-    def compose(self, position: str | None = None, sections: list[str] | None = None, compact: bool | None = None) -> Text:
+    def compose(
+        self,
+        position: str | None = None,
+        sections: list[str] | None = None,
+        compact: bool | None = None,
+    ) -> Text:
         """Compose the full bar content.
 
         Args:
@@ -288,7 +300,7 @@ class BarRenderer:
 
         return text
 
-    def compose_str(self, **kwargs) -> str:
+    def compose_str(self, **kwargs: Any) -> str:
         """Compose bar as plain text (no styling).
 
         Useful for tests or fallback when rich is not available.

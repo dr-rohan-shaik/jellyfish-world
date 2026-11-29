@@ -6,6 +6,7 @@ Generates dynamic, thoughtful, in-character responses based on intent:
 - Lore, ocean depths, and founder status
 - Time-of-day contextual greetings
 """
+
 from __future__ import annotations
 
 import datetime
@@ -47,28 +48,52 @@ IDENTITY_LORE = [
 ]
 
 
-def generate_semantic_reply(message: str, jellyfish_name: str = "Aurelia", mood: str = "calm") -> str:
+def generate_semantic_reply(
+    message: str, jellyfish_name: str = "Aurelia", mood: str = "calm"
+) -> str:
     """Generate a rich, context-aware reply."""
     msg_lower = message.lower().strip()
     h = int(hashlib.sha256(message.encode()).hexdigest(), 16)
 
     # 1. Calm thoughts / mindfulness / stress relief
-    if any(k in msg_lower for k in ("calm", "thought", "peace", "breathe", "stress", "anxious", "relax", "meditate", "quiet")):
+    if any(
+        k in msg_lower
+        for k in (
+            "calm",
+            "thought",
+            "peace",
+            "breathe",
+            "stress",
+            "anxious",
+            "relax",
+            "meditate",
+            "quiet",
+        )
+    ):
         thought = CALM_THOUGHTS[h % len(CALM_THOUGHTS)]
         return f"{thought}"
 
     # 2. Bugs / coding / difficult engineering tasks
-    elif any(k in msg_lower for k in ("bug", "error", "fail", "broken", "debug", "issue", "crash", "code", "stuck")):
+    elif any(
+        k in msg_lower
+        for k in ("bug", "error", "fail", "broken", "debug", "issue", "crash", "code", "stuck")
+    ):
         advice = BUG_ADVICE[h % len(BUG_ADVICE)]
         return f"{advice}"
 
     # 3. Who are you / founder / lore
-    elif any(k in msg_lower for k in ("who are you", "what are you", "founder", "number", "name", "where are we")):
+    elif any(
+        k in msg_lower
+        for k in ("who are you", "what are you", "founder", "number", "name", "where are we")
+    ):
         lore = IDENTITY_LORE[h % len(IDENTITY_LORE)]
         return f"{lore}"
 
     # 4. Greetings
-    elif any(k in msg_lower for k in ("hello", "hi", "hey", "greetings", "good morning", "good evening", "good night")):
+    elif any(
+        k in msg_lower
+        for k in ("hello", "hi", "hey", "greetings", "good morning", "good evening", "good night")
+    ):
         time_hint = get_time_greeting()
         return f"{time_hint} It is peaceful floating beside you."
 

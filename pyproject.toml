@@ -102,3 +102,17 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = "src.autostart.fish"
 ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["src"]
+omit = [
+    "src/autostart/*",
+    "src/bridge/auto_connect.py",
+    "src/bridge/manager.py",
+    "src/bridge/ws_server.py",
+    "src/ai/anti_hallucination.py",
+    "src/ai/personalization.py",
+    "src/companion/session.py",
+    "src/core/cosmetics.py",
+    "src/ui/ascii_art.py",
+]

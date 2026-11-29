@@ -1,0 +1,130 @@
+Metadata-Version: 2.4
+Name: jellyfish-world
+Version: 1.0.0
+Summary: Jellyfish World - Terminal-first companion app with MCP bridge for AI agents
+License: MIT
+Project-URL: Homepage, https://github.com/dr-rohan-shaik/jellyfish-world
+Project-URL: Repository, https://github.com/dr-rohan-shaik/jellyfish-world
+Project-URL: Issues, https://github.com/dr-rohan-shaik/jellyfish-world/issues
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+Requires-Dist: rich>=13.7.0
+Requires-Dist: python-dotenv>=1.0.0
+Provides-Extra: byok
+Requires-Dist: httpx>=0.27.0; extra == "byok"
+Provides-Extra: ws
+Requires-Dist: websockets>=14.0; extra == "ws"
+Requires-Dist: pyyaml>=6.0; extra == "ws"
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0.0; extra == "dev"
+Requires-Dist: ruff>=0.5.0; extra == "dev"
+Requires-Dist: mypy>=1.10.0; extra == "dev"
+Requires-Dist: pytest-cov>=4.1.0; extra == "dev"
+
+# Jellyfish World 🪼
+
+A calm, cosmetic-driven terminal world where each user owns exactly one AI jellyfish that floats in their terminal and answers when called.
+
+---
+
+## 🪼 Companion Dashboard
+
+To launch the interactive companion dashboard:
+
+```powershell
+jellyfish
+```
+
+### Features Inside the Companion:
+- **🔭 Watch Other Agents**: Type `2` to view real-time activity from **Claude Code, OpenCode, Codex, Hermes, DeepSeek, Windsurf, Zed, Continue, and Aider** reporting via MCP.
+- **🎯 Work Options**: Type `3` to get calm, gentle recommendations for your current workspace.
+- **✨ Feed Light**: Type `4` for your daily tap.
+
+---
+
+## 🤖 Universal Agent Bridge (MCP)
+
+Jellyfish World exposes an MCP server over stdio, connecting with any coding assistant:
+
+```powershell
+# Check which agents are detected on your machine
+jelly connect status
+
+# Connect all agents with one command
+jelly connect all
+
+# Connect a specific agent
+jelly connect claude
+jelly connect windsurf
+jelly connect zed
+jelly connect continue
+jelly connect aider
+```
+
+### MCP Tools Exposed
+- `jellyfish_status` — Get current status, name, birth number, founder status, and mood
+- `jellyfish_get_events` — Get timeline of all agent events
+- `jellyfish_subscribe` — Subscribe to live event stream (idempotent)
+- `jellyfish_get_state` — Get current jellyfish state
+- `jellyfish_get_agent_confidence` — Get computed confidence scores for each agent
+
+---
+
+## 🚀 Terminal Autostart
+
+```powershell
+# Check autostart status
+jelly autostart status
+
+# Enable autostart (PowerShell)
+jelly autostart on
+```
+
+---
+
+## 📊 Persistent Prompt Bar
+
+Show your jellyfish directly in the shell prompt (PS1/PROMPT/fish_prompt):
+
+```powershell
+# Emit shell code for your current shell (auto-detect)
+jelly prompt
+
+# Target a specific shell
+jelly prompt --shell bash
+jelly prompt --shell zsh
+jelly prompt --shell fish
+jelly prompt --shell powershell
+
+# Compact single-line output
+jelly prompt --compact
+```
+
+---
+
+## 🌐 WebSocket Real-Time Events
+
+Stream jellyfish events to any WebSocket client (dashboards, extensions, scripts):
+
+```powershell
+# Start the WebSocket server
+jelly ws --port 8765
+
+# Connect and subscribe (client side)
+# send: {"type": "subscribe", "client_id": "my-dashboard"}
+# send: {"type": "get_state"}
+# send: {"type": "get_events"}
+# send: {"type": "get_confidence"}
+```
+
+Requires the `ws` extra: `pip install jellyfish-world[ws]`
+
+---
+
+## 🧪 Test Suite
+
+Run all automated unit tests:
+```powershell
+pip install -e .[dev,ws]
+pytest tests
+```

@@ -3,6 +3,7 @@
 Loads cosmetic items from data files and applies them to ASCII frames.
 Pure logic: zero UI imports.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,6 +14,7 @@ from pathlib import Path
 @dataclass
 class CosmeticItem:
     """Represents an equipable accessory."""
+
     id: str
     name: str
     slot: str  # 'hat', 'glasses', 'glow_ring'

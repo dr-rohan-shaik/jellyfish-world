@@ -2,19 +2,20 @@
 
 Tests the bar renderer, StatusBar class, and CLI integration.
 """
+
 from __future__ import annotations
 
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.companion.bar_renderer import BarConfig, BarRenderer, MoodGlyph, create_bar_renderer
 from src.bridge.mcp_server import _STATE, _state_lock
+from src.companion.bar_renderer import BarConfig, BarRenderer, MoodGlyph, create_bar_renderer
 
 
 class TestMoodGlyph:
@@ -370,7 +371,7 @@ class TestRunBar:
 
     def test_creates_status_bar(self):
         """Test that run_bar creates a StatusBar instance."""
-        from src.ui.bar import run_bar, StatusBar
+        from src.ui.bar import StatusBar, run_bar
 
         # Mock the run method to prevent blocking
         with patch.object(StatusBar, "run"):
