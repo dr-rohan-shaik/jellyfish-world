@@ -87,7 +87,7 @@ class WebSocketServer:
             dead_keys = []
             for cid, conn in self.connections.items():
                 try:
-                    await conn.websocket.send_text(data)
+                    await conn.websocket.send(data)
                 except Exception:
                     dead_keys.append(cid)
             for k in dead_keys:
@@ -95,7 +95,7 @@ class WebSocketServer:
 
     async def send_to_client(self, conn: ClientConnection, message: dict[str, Any]) -> None:
         try:
-            await conn.websocket.send_text(json.dumps(message))
+            await conn.websocket.send(json.dumps(message))
         except Exception as e:
             print(f"[WS] Send failed to {conn.client_id}: {e}", file=sys.stderr)
 
@@ -151,12 +151,12 @@ async def handle_websocket(websocket: Any) -> None:
                             break
 
             elif msg_type == "ping":
-                await websocket.send_text(json.dumps({"type": "pong", "timestamp": time.time()}))
+                await websocket.send(json.dumps({"type": "pong", "timestamp": time.time()}))
 
             elif msg_type == "get_state":
                 with _state_lock:
                     state_copy = dict(_STATE)
-                await websocket.send_text(json.dumps({
+                await websocket.send(json.dumps({
                     "type": "state",
                     "data": {
                         "name": state_copy.get("name"),
@@ -169,7 +169,7 @@ async def handle_websocket(websocket: Any) -> None:
 
             elif msg_type == "get_events":
                 events = get_events(100)
-                await websocket.send_text(json.dumps({
+                await websocket.send(json.dumps({
                     "type": "events",
                     "events": events,
                 }))
@@ -185,7 +185,7 @@ async def handle_websocket(websocket: Any) -> None:
                            "Windsurf", "Zed", "Continue", "Aider", "AI Agent"]
                     results = [compute_agent_confidence(a) for a in known]
                     overall = sum(a["confidence"] for a in results) / len(results) if results else 0
-                await websocket.send_text(json.dumps({
+                await websocket.send(json.dumps({
                     "type": "confidence",
                     "agents": results,
                     "overall_confidence": round(overall),
@@ -195,7 +195,7 @@ async def handle_websocket(websocket: Any) -> None:
                 with _state_lock:
                     _STATE["tap_count"] += 1
                     _STATE["mood"] = "sparkle"
-                await websocket.send_text(json.dumps({
+                await websocket.send(json.dumps({
                     "type": "tapped",
                     "tap_count": _STATE["tap_count"],
                     "mood": _STATE["mood"],

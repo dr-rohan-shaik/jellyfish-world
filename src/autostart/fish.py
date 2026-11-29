@@ -12,6 +12,16 @@ from src.autostart.bash import (
 )
 
 
+def backup_file(path: Path) -> Path | None:
+    """Create timestamped backup of config file."""
+    if not path.exists():
+        return None
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    bak_path = path.parent / f"{path.name}.bak.{timestamp}"
+    shutil.copy2(path, bak_path)
+    return bak_path
+
+
 def get_fish_config_paths() -> list[Path]:
     """Return common fish configuration file locations."""
     home = Path.home()
@@ -64,16 +74,6 @@ def _generate_fish_block(python_path: str, cli_path: str) -> str:
         f"end\n"
         f"# <<< jellyfish-prompt\n"
     )
-
-
-def backup_file(path: Path) -> Path | None:
-    """Create timestamped backup of config file."""
-    if not path.exists():
-        return None
-    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    bak_path = path.parent / f"{path.name}.bak.{timestamp}"
-    shutil.copy2(path, bak_path)
-    return bak_path
 
 
 def disable_fish_prompt() -> tuple[bool, str, Path | None]:

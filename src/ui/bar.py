@@ -231,16 +231,23 @@ def emit_prompt_code(
         shell = "powershell" if sys.platform == "win32" else "bash"
 
     if shell == "powershell":
-        output = f'function prompt {{ "`n{prompt_text} > " }}'
+        # PowerShell function prompt with proper newline handling
+        # Escape single quotes in prompt_text for PowerShell
+        escaped_text = prompt_text.replace("'", "''")
+        output = f'function prompt {{ "`n{escaped_text} > " }}'
     elif shell == "fish":
+        # Fish function - escape single quotes
+        escaped_text = prompt_text.replace("'", "\\'")
         output = (
             "function fish_prompt\n"
-            f"    echo -n '{prompt_text} > '\n"
+            f"    echo -n '{escaped_text} > '\n"
             "end"
         )
     else:  # bash / zsh
         newline_prefix = "\\n" if position == "bottom" else ""
-        output = f"PS1='{newline_prefix}\\[\\e[96m\\]{prompt_text}\\[\\e[0m\\] \\$ '"
+        # Escape single quotes in prompt_text for bash/zsh
+        escaped_text = prompt_text.replace("'", "'\\''")
+        output = f"PS1='{newline_prefix}\\[\\e[96m\\]{escaped_text}\\[\\e[0m\\] \\$ '"
 
     print(output)
 
