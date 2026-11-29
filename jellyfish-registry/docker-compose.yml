@@ -1,0 +1,37 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: jellyfish-postgres
+    environment:
+      POSTGRES_USER: jellyfish
+      POSTGRES_PASSWORD: jellyfish
+      POSTGRES_DB: jellyfish
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: jellyfish-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  registry:
+    build: .
+    container_name: jellyfish-registry
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
