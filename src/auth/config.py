@@ -1,19 +1,22 @@
 """Local configuration management for Jellyfish World."""
+
 from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, field, asdict
-from pathlib import Path
-from typing import Optional, Any
 import platform
+from dataclasses import dataclass, field
+from datetime import UTC
+from pathlib import Path
+from typing import Any
+
 
 # Try to get platform-specific config directory
 def _get_config_dir() -> Path:
     """Get the platform-specific config directory."""
     system = platform.system()
     home = Path.home()
-    
+
     if system == "Windows":
         # %APPDATA%\jellyfish-world
         base = os.environ.get("APPDATA", home / "AppData" / "Roaming")
@@ -26,7 +29,7 @@ def _get_config_dir() -> Path:
 @dataclass
 class LocalConfig:
     """Local configuration stored on disk.
-    
+
     Attributes:
         access_token: JWT access token (encrypted in storage)
         refresh_token: JWT refresh token (encrypted in storage)
@@ -38,34 +41,36 @@ class LocalConfig:
         last_sync: ISO timestamp of last successful sync
         token_expires_at: ISO timestamp when access token expires
     """
-    access_token: Optional[str] = None
-    refresh_token: Optional[str] = None
+
+    access_token: str | None = None
+    refresh_token: str | None = None
     registry_url: str = "http://localhost:8000"
-    user_id: Optional[int] = None
+    user_id: int | None = None
     jellyfish_name: str = "Aurelia"
     number: str = "000000"
     is_founder: bool = False
-    last_sync: Optional[str] = None
-    token_expires_at: Optional[str] = None
-    
+    last_sync: str | None = None
+    token_expires_at: str | None = None
+
     # Internal fields not persisted
-    _access_token_raw: Optional[str] = field(default=None, repr=False, compare=False)
-    _refresh_token_raw: Optional[str] = field(default=None, repr=False, compare=False)
-    
+    _access_token_raw: str | None = field(default=None, repr=False, compare=False)
+    _refresh_token_raw: str | None = field(default=None, repr=False, compare=False)
+
     @property
     def is_authenticated(self) -> bool:
         """Check if user has valid (non-expired) tokens."""
         if not self.access_token or not self.refresh_token:
             return False
         if self.token_expires_at:
-            from datetime import datetime, timezone
+            from datetime import datetime
+
             try:
                 expires = datetime.fromisoformat(self.token_expires_at)
-                return expires > datetime.now(timezone.utc)
+                return expires > datetime.now(UTC)
             except (ValueError, TypeError):
                 pass
         return True
-    
+
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for JSON serialization."""
         return {
@@ -79,9 +84,9 @@ class LocalConfig:
             "last_sync": self.last_sync,
             "token_expires_at": self.token_expires_at,
         }
-    
+
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "LocalConfig":
+    def from_dict(cls, data: dict[str, Any]) -> LocalConfig:
         """Create from dictionary."""
         return cls(
             access_token=data.get("access_token"),
@@ -97,7 +102,7 @@ class LocalConfig:
 
 
 # Config file path
-_CONFIG_DIR: Optional[Path] = None
+_CONFIG_DIR: Path | None = None
 
 
 def get_config_dir() -> Path:
@@ -117,12 +122,12 @@ def get_config_path() -> Path:
 def load_config() -> LocalConfig:
     """Load config from disk. Returns default config if not found."""
     config_path = get_config_path()
-    
+
     if not config_path.exists():
         return LocalConfig()
-    
+
     try:
-        with open(config_path, "r", encoding="utf-8") as f:
+        with open(config_path, encoding="utf-8") as f:
             data = json.load(f)
         return LocalConfig.from_dict(data)
     except (json.JSONDecodeError, KeyError, TypeError):
@@ -133,9 +138,9 @@ def save_config(config: LocalConfig) -> None:
     """Save config to disk."""
     config_path = get_config_path()
     config_dir = get_config_dir()
-    
+
     config_dir.mkdir(parents=True, exist_ok=True)
-    
+
     # Write atomically using temp file
     temp_path = config_path.with_suffix(".tmp")
     try:
@@ -162,22 +167,23 @@ def clear_config() -> None:
 def update_config(**kwargs: Any) -> LocalConfig:
     """Update specific config fields and save."""
     config = load_config()
-    
+
     for key, value in kwargs.items():
         if hasattr(config, key):
             setattr(config, key, value)
-    
+
     save_config(config)
     return config
 
 
 # Convenience functions
-def get_token() -> Optional[str]:
+def get_token() -> str | None:
     """Get current access token if valid."""
     config = load_config()
     if config.is_authenticated:
         return config.access_token
     return None
+
 
 def set_registry_url(url: str) -> None:
     """Set the registry URL."""

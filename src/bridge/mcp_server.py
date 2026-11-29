@@ -20,8 +20,9 @@ import json
 import sys
 import threading
 import time
-from typing import Any, Literal
+from typing import Any
 
+from src.ai.types import Decision
 from src.bootstrap import ensure_project_root_on_path
 
 ensure_project_root_on_path()
@@ -361,10 +362,10 @@ def execute_tool(name: str, arguments: dict[str, Any]) -> Any:
     # New decision engine tools
     elif name == "jellyfish_decide":
         return _handle_decide_tool(arguments)
-    
+
     elif name == "jellyfish_login":
         return _handle_login_tool(arguments)
-    
+
     elif name == "jellyfish_sync":
         return _handle_sync_tool(arguments)
 
@@ -374,16 +375,18 @@ def execute_tool(name: str, arguments: dict[str, Any]) -> Any:
 
 # ─── New Decision Engine Handlers ─────────────────────────────────────────────
 
+
 def _handle_decide_tool(arguments: dict[str, Any]) -> dict[str, Any]:
     """Handle jellyfish_decide tool - Jev-style typed decisions."""
     decision_type = arguments.get("decision_type", "choice")
     context = arguments.get("context", "")
     options = arguments.get("options", [])
     model_backend = arguments.get("model_backend", "auto")
-    
+
     # Try to use local ONNX model first, fall back to heuristic
     try:
         from src.ai.decision_engine import decide_offline
+
         result = decide_offline(
             decision_type=decision_type,
             context=context,
@@ -393,92 +396,103 @@ def _handle_decide_tool(arguments: dict[str, Any]) -> dict[str, Any]:
     except ImportError:
         # Fall back to heuristic
         result = _fallback_decision(decision_type, context, options)
-    
+
     # Update STATE with latest decision for terminal bar
-    _update_state({
-        "confidence": result.get("confidence", 0.0),
-        "decision_mode": "offline",
-        "last_decision": {
-            "type": result.get("type", ""),
-            "decision": result.get("decision", result.get("choice", result.get("value", result.get("score")))),
-            "confidence": result.get("confidence", 0.0),
-            "model_backend": result.get("model_backend", "heuristic"),
-            "context": context[:50],
-        },
-    })
-    
-    return result
+    decision_value = (
+        result.decision
+        if result.decision is not None
+        else result.choice
+        if result.choice is not None
+        else result.value
+        if result.value is not None
+        else result.score
+    )
+    _update_state(
+        {
+            "confidence": result.confidence,
+            "decision_mode": "offline",
+            "last_decision": {
+                "type": result.type,
+                "decision": decision_value,
+                "confidence": result.confidence,
+                "model_backend": result.model_backend,
+                "context": context[:50],
+            },
+        }
+    )
+
+    return result.model_dump()
 
 
-def _fallback_decision(decision_type: str, context: str, options: list[str]) -> dict[str, Any]:
+def _fallback_decision(decision_type: str, context: str, options: list[str]) -> Decision:
     """Fallback decision using hash-based heuristic."""
     # Simple hash-based selection for fallback
     seed = hashlib.sha256(f"{context}:{','.join(options)}".encode()).hexdigest()
     h = int(seed[:16], 16) % (2**32)
-    
+
     if decision_type == "bool":
         choice = h % 2 == 0
         confidence = 0.6 + (h % 40) / 100
-        return {
-            "type": "decision_bool",
-            "context": context,
-            "decision": choice,
-            "confidence": round(confidence, 3),
-            "explanation": "A calm current suggests " + ("yes" if choice else "no") + ".",
-            "model_backend": "heuristic",
-            "calibrated": True,
-        }
+        return Decision(
+            type="decision_bool",
+            context=context,
+            decision=choice,
+            confidence=round(confidence, 3),
+            explanation="A calm current suggests " + ("yes" if choice else "no") + ".",
+            model_backend="heuristic",
+            calibrated=True,
+        )
     elif decision_type == "score":
         score = (h % 1000) / 1000
         confidence = 0.5 + (h % 30) / 100
-        return {
-            "type": "decision_score",
-            "context": context,
-            "score": round(score, 3),
-            "confidence": round(confidence, 3),
-            "explanation": "The tide reads " + f"{score:.1%}" + ".",
-            "model_backend": "heuristic",
-            "calibrated": True,
-        }
+        return Decision(
+            type="decision_score",
+            context=context,
+            score=round(score, 3),
+            confidence=round(confidence, 3),
+            explanation="The tide reads " + f"{score:.1%}" + ".",
+            model_backend="heuristic",
+            calibrated=True,
+        )
     elif decision_type == "enum":
         enum_options = ["option_a", "option_b", "option_c", "option_d"]
         choice_idx = h % len(enum_options)
         confidence = 0.5 + (h % 35) / 100
-        return {
-            "type": "decision_enum",
-            "context": context,
-            "value": enum_options[choice_idx],
-            "confidence": round(confidence, 3),
-            "explanation": "The deep currents whisper " + enum_options[choice_idx] + ".",
-            "model_backend": "heuristic",
-            "calibrated": True,
-        }
+        return Decision(
+            type="decision_enum",
+            context=context,
+            value=enum_options[choice_idx],
+            confidence=round(confidence, 3),
+            explanation="The deep currents whisper " + enum_options[choice_idx] + ".",
+            model_backend="heuristic",
+            calibrated=True,
+        )
     else:  # choice
         if not options:
             options = ["Stillness", "Flow", "Drift"]
         choice_idx = h % len(options)
         confidence = 0.5 + (h % 40) / 100
         chosen = options[choice_idx]
-        return {
-            "type": "decision_choice",
-            "context": context,
-            "choice": chosen,
-            "options": options,
-            "confidence": round(confidence, 3),
-            "explanation": f"Between these, my translucent bell drifts toward {chosen} ({confidence * 100:.0f}% confidence).",
-            "model_backend": "heuristic",
-            "calibrated": True,
-        }
+        return Decision(
+            type="decision_choice",
+            context=context,
+            choice=chosen,
+            options=options,
+            confidence=round(confidence, 3),
+            explanation=f"Between these, my translucent bell drifts toward {chosen} ({confidence * 100:.0f}% confidence).",
+            model_backend="heuristic",
+            calibrated=True,
+        )
 
 
 def _handle_login_tool(arguments: dict[str, Any]) -> dict[str, Any]:
     """Handle jellyfish_login tool - start OAuth flow."""
     jellyfish_name = arguments.get("jellyfish_name", "Aurelia")
     registry_url = arguments.get("registry_url", "http://localhost:8000")
-    
+
     # Return instructions for user to complete OAuth
     auth_url = f"{registry_url}/api/v1/auth/google?jellyfish_name={jellyfish_name}"
-    
+
     return {
         "auth_url": auth_url,
         "instructions": "Open the auth_url in your browser, complete Google login, then use 'jelly sync' to complete registration.",
@@ -490,19 +504,20 @@ def _handle_login_tool(arguments: dict[str, Any]) -> dict[str, Any]:
 def _handle_sync_tool(arguments: dict[str, Any]) -> dict[str, Any]:
     """Handle jellyfish_sync tool - push/pull state."""
     import httpx
-    from src.auth.config import load_config, get_config
-    
+
+    from src.auth.config import load_config
+
     direction = arguments.get("direction", "pull")
     state = arguments.get("state", {})
-    
+
     config = load_config()
-    
+
     if not config.is_authenticated:
         return {
             "success": False,
             "error": "Not authenticated. Run 'jelly login' first.",
         }
-    
+
     try:
         with httpx.Client(timeout=10.0) as client:
             if direction == "push":
@@ -523,9 +538,9 @@ def _handle_sync_tool(arguments: dict[str, Any]) -> dict[str, Any]:
                         "token": config.access_token,
                     },
                 )
-            
+
             if resp.status_code == 200:
-                return resp.json()
+                return resp.json()  # type: ignore[no-any-return]
             else:
                 return {
                     "success": False,

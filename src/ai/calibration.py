@@ -5,21 +5,22 @@ Provides temperature scaling and isotonic regression for confidence calibration.
 
 from __future__ import annotations
 
-import json
 import pickle
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
+from pydantic import BaseModel
 
-from src.ai.types import CalibrationRecord, Decision, DecisionType
+from src.ai.types import Decision
 
 
 @dataclass
 class CalibrationConfig:
     """Configuration for calibration."""
+
     enabled: bool = True
     method: str = "temperature"  # "temperature" | "isotonic" | "platt"
     temperature: float = 1.0
@@ -149,7 +150,9 @@ class IsotonicRegression(Calibrator):
         self.min_samples = min_samples
         self._confidences: list[float] = []
         self._correct: list[bool] = []
-        self._bins: Optional[np.ndarray] = None  # (bin_edges, calibrated_values)
+        self._bins: (
+            tuple[np.ndarray, np.ndarray] | tuple[np.ndarray, np.ndarray, np.ndarray] | None
+        ) = None
 
     def calibrate(self, confidences: np.ndarray, correct: np.ndarray) -> np.ndarray:
         """Fit isotonic regression and calibrate."""
@@ -158,20 +161,21 @@ class IsotonicRegression(Calibrator):
 
         # Use sklearn's isotonic regression if available
         try:
-            from sklearn.isotonic import IsotonicRegression as SklearnIR
+            from sklearn.isotonic import IsotonicRegression as SklearnIR  # type: ignore[import-untyped]
+
             ir = SklearnIR(out_of_bounds="clip")
             ir.fit(confidences, correct)
-            self._bins = (ir.X_min_, ir.X_max_, ir.f_)
-            return ir.transform(confidences)
+            self._bins = (ir.X_min_, ir.X_max_, ir.f_)  # type: ignore[assignment]
+            return ir.transform(confidences)  # type: ignore[no-any-return]
         except ImportError:
             # Fallback: simple binning
-            return self._bin_calibrate(confidences, correct)
+            return self._bin_calibrate(confidences, correct)  # type: ignore[no-any-return]
 
     def _bin_calibrate(self, confidences: np.ndarray, correct: np.ndarray) -> np.ndarray:
         """Simple binning-based calibration as fallback."""
         n_bins = min(10, len(confidences) // 5)
         bins = np.linspace(0, 1, n_bins + 1)
-        calibrated = np.zeros_like(confidences)
+        calibrated: np.ndarray = np.zeros_like(confidences)
 
         for i in range(n_bins):
             mask = (confidences >= bins[i]) & (confidences < bins[i + 1])
@@ -273,12 +277,24 @@ class PlattScaling(Calibrator):
         return cal
 
 
+class CalibrationRecord(BaseModel):
+    """Record for calibrating confidence scores."""
+
+    context: str
+    model_output: float  # Raw model confidence
+    actual: bool  # Whether prediction was correct
+    timestamp: float
+    decision_type: str = ""
+    confidence: float = 0.0
+    predicted: dict[str, Any] | None = None
+
+
 class CalibrationManager:
     """Manages calibration for decision engine."""
 
-    def __init__(self, config: Optional[CalibrationConfig] = None):
+    def __init__(self, config: CalibrationConfig | None = None):
         self.config = config or CalibrationConfig()
-        self._calibrator: Optional[Calibrator] = None
+        self._calibrator: Calibrator | None = None
         self._records: list[CalibrationRecord] = []
         self._load()
 
@@ -332,10 +348,13 @@ class CalibrationManager:
     def record_decision(self, decision: Decision, was_correct: bool) -> None:
         """Record a decision outcome for calibration."""
         record = CalibrationRecord(
-            decision_type=decision.decision_type,
+            context=decision.context,
+            model_output=decision.confidence,
+            actual=was_correct,
+            timestamp=0.0,  # Not used in current logic
+            decision_type=decision.type.replace("decision_", ""),
             confidence=decision.confidence,
             predicted=decision.model_dump(),
-            actual=was_correct,
         )
         self._records.append(record)
 
@@ -376,15 +395,17 @@ class CalibrationManager:
             "accuracy": float(correct.mean()),
             "ece": float(ece),
             "method": self.config.method,
-            "temperature": getattr(self._calibrator, "temperature", None) if self._calibrator else None,
+            "temperature": getattr(self._calibrator, "temperature", None)
+            if self._calibrator
+            else None,
         }
 
 
 # Global calibration manager instance
-_calibration_manager: Optional[CalibrationManager] = None
+_calibration_manager: CalibrationManager | None = None
 
 
-def get_calibration_manager(config: Optional[CalibrationConfig] = None) -> CalibrationManager:
+def get_calibration_manager(config: CalibrationConfig | None = None) -> CalibrationManager:
     """Get or create the global calibration manager."""
     global _calibration_manager
     if _calibration_manager is None:

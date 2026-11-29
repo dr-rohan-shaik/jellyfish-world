@@ -27,7 +27,7 @@ All decisions run locally with calibrated confidence. No API keys required.
 from __future__ import annotations
 
 from src.ai.decision_engine import decide_offline as decide
-from src.ai.types import DecisionType, Decision, ModelBackend
+from src.ai.types import Decision, DecisionType, ModelBackend
 
 __version__ = "0.1.0"
 

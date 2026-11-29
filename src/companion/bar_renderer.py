@@ -56,7 +56,9 @@ class BarConfig:
     position: str = "bottom"  # "top" or "bottom"
     interval: float = 1.0  # Update interval in seconds
     compact: bool = False  # Compact single-line mode
-    sections: list[str] = field(default_factory=lambda: ["identity", "decisions", "git", "agents", "tests"])
+    sections: list[str] = field(
+        default_factory=lambda: ["identity", "decisions", "git", "agents", "tests"]
+    )
     show_decisions: bool = True  # Show confidence indicator section
 
     @classmethod
@@ -266,24 +268,21 @@ class BarRenderer:
         Shows: confidence level indicator, last decision type/result
         """
         with _state_lock:
-            confidence = STATE.get("confidence", 0.0)
-            decision_mode = STATE.get("decision_mode", "offline")
             last_decision = STATE.get("last_decision")
 
         text = Text()
 
         if last_decision is None:
             if compact:
-                text.append("🧠 idle", style="dim")
+                text.append("🌊 idle", style="dim")
             else:
                 text.append(" | ", style="dim")
-                text.append("🧠 idle", style="dim")
+                text.append("🌊 idle", style="dim")
         else:
             conf = last_decision.get("confidence", 0.0)
             decision_val = last_decision.get("decision", "")
             decision_type = last_decision.get("type", "").replace("decision_", "")
             backend = last_decision.get("model_backend", "heuristic")
-            context = last_decision.get("context", "")
 
             # Confidence color
             if conf >= 0.8:
@@ -310,12 +309,12 @@ class BarRenderer:
                 text.append(f" {decision_type}", style="dim")
                 text.append(f" ({backend})", style="dim")
                 if decision_val:
-                    text.append(f": ", style="dim")
+                    text.append(": ", style="dim")
                     # Truncate decision value
                     dv = str(decision_val)
                     if len(dv) > 30:
                         dv = dv[:27] + "..."
-                    text.append(f"\"{dv}\"", style="bold")
+                    text.append(f'"{dv}"', style="bold")
 
         return text
 

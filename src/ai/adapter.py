@@ -12,17 +12,15 @@ from __future__ import annotations
 import logging
 import os
 import sys
-from typing import Optional, Dict, Any
+from typing import Any
 
 from src.ai.decision_engine import (
-    decide,
     decide_offline,
-    decide_choice,
     extract_options,
     is_decision_query,
 )
 from src.ai.semantic_engine import generate_semantic_reply
-from src.ai.types import Decision, DecisionType, ModelBackend
+from src.ai.types import Decision, DecisionType
 
 # Configure logger for BYOK warnings
 _logger = logging.getLogger("jellyfish.ai.adapter")
@@ -118,7 +116,7 @@ def query_jellyfish_ai(
 def get_decision_response(
     decision_type: DecisionType | str,
     context: str,
-    options: Optional[list[str]] = None,
+    options: list[str] | None = None,
     **kwargs: Any,
 ) -> Decision:
     """Get a typed decision response from Jev engine.
@@ -127,7 +125,7 @@ def get_decision_response(
     """
     if isinstance(decision_type, str):
         decision_type = DecisionType(decision_type)
-    
+
     return decide_offline(
         decision_type=decision_type,
         context=context,

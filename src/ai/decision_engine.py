@@ -12,23 +12,19 @@ Uses model backend with fallback chain:
 3. ONNX runtime (local models)
 4. Heuristic fallback
 """
+
 from __future__ import annotations
 
 import hashlib
 import logging
 import re
 import time
-from dataclasses import dataclass
-from enum import Enum
-from typing import Optional, Any, Union
 
-from src.ai.types import Decision, DecisionType, ModelBackend, get_confidence_label
 from src.ai.calibration import get_calibration_manager
+from src.ai.model_backend import ModelResult, get_registry
+from src.ai.types import Decision, DecisionType, ModelBackend
 
 logger = logging.getLogger("jellyfish.ai.decision_engine")
-
-# Import model backend
-from src.ai.model_backend import get_registry, BackendRegistry, ModelResult
 
 
 def is_decision_query(text: str) -> bool:
@@ -179,11 +175,12 @@ def decide_choice(
 
 # ─── New Jev-style API ─────────────────────────────────────────────────────────
 
+
 def decide_offline(
-    decision_type: Union[str, DecisionType],
+    decision_type: str | DecisionType,
     context: str,
-    options: Optional[list[str]] = None,
-    model_backend: Union[str, ModelBackend] = ModelBackend.AUTO,
+    options: list[str] | None = None,
+    model_backend: str | ModelBackend = ModelBackend.AUTO,
     jellyfish_name: str = "Aurelia",
     mood: str = "calm",
     seed: int = 0,
@@ -206,13 +203,12 @@ def decide_offline(
     """
     if isinstance(decision_type, str):
         decision_type = DecisionType(decision_type)
-    
+
     start_time = time.time()
-    
+
     # Get backend registry
     registry = get_registry(seed=seed)
-    backend = registry.get_backend(model_backend.value if isinstance(model_backend, ModelBackend) else model_backend)
-    
+
     # Make decision
     model_result: ModelResult = registry.decide(
         context=context,
@@ -220,9 +216,9 @@ def decide_offline(
         decision_type=decision_type,
         backend=model_backend.value if isinstance(model_backend, ModelBackend) else model_backend,
     )
-    
+
     latency_ms = (time.time() - start_time) * 1000
-    
+
     # Apply calibration to raw confidence
     try:
         calibrator = get_calibration_manager()
@@ -231,11 +227,11 @@ def decide_offline(
     except Exception:
         # Calibration is best-effort; never block a decision
         confidence = model_result.confidence
-    
+
     # Build output based on decision type
     if decision_type == DecisionType.CHOICE:
         choice = model_result.output
-        
+
         explanation = _build_explanation(
             choice=choice,
             confidence=confidence,
@@ -243,7 +239,7 @@ def decide_offline(
             mood=mood,
             jellyfish_name=jellyfish_name,
         )
-        
+
         return Decision(
             type="decision_choice",
             context=context,
@@ -255,12 +251,16 @@ def decide_offline(
             calibrated=confidence != raw_confidence,
             latency_ms=latency_ms,
         )
-    
+
     elif decision_type == DecisionType.BOOL:
         output = model_result.output
-        
-        explanation = f"A calm current suggests " + ("yes" if output else "no") + f" ({confidence * 100:.0f}% confidence)."
-        
+
+        explanation = (
+            "A calm current suggests "
+            + ("yes" if output else "no")
+            + f" ({confidence * 100:.0f}% confidence)."
+        )
+
         return Decision(
             type="decision_bool",
             context=context,
@@ -271,10 +271,10 @@ def decide_offline(
             calibrated=confidence != raw_confidence,
             latency_ms=latency_ms,
         )
-    
+
     elif decision_type == DecisionType.SCORE:
         score = model_result.output
-        
+
         return Decision(
             type="decision_score",
             context=context,
@@ -285,10 +285,10 @@ def decide_offline(
             calibrated=confidence != raw_confidence,
             latency_ms=latency_ms,
         )
-    
+
     else:  # ENUM
         value = model_result.output
-        
+
         return Decision(
             type="decision_enum",
             context=context,
@@ -314,11 +314,11 @@ def _build_explanation(
         f"Floating quietly through the choices, {choice} shines with a clearer bioluminescent glow ({confidence * 100:.0f}% confidence).",
         f"I suggest {choice} ({confidence * 100:.0f}% confidence). It brings balance and ease to the moment.",
     ]
-    
+
     # Hash the choice for deterministic reason selection
     h = int(hashlib.sha256(f"reason:{choice}".encode()).hexdigest(), 16)
     reason = reasons[h % len(reasons)]
-    
+
     return reason
 
 

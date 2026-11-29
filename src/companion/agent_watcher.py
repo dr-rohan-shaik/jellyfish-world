@@ -84,37 +84,39 @@ def get_recent_agent_events() -> list[dict[str, Any]]:
 
 def get_agent_confidence_map() -> dict[str, dict[str, Any]]:
     """Return a map of agent names to their confidence data.
-    
+
     Computes confidence based on recent activity patterns.
     Returns dict like: {"claude": {"confidence": 0.8, "last_event": "...", "mood": "calm"}}
     """
     events = get_recent_agent_events()
     agent_data: dict[str, dict[str, Any]] = {}
-    
+
     for event in events:
         agent = event.get("agent", "unknown")
         if agent not in agent_data:
             agent_data[agent] = {"events": [], "moods": []}
         agent_data[agent]["events"].append(event.get("event", ""))
         agent_data[agent]["moods"].append(event.get("mood", "calm"))
-    
+
     result = {}
     for agent, data in agent_data.items():
         # Simple confidence heuristic: more recent activity = higher confidence
         event_count = len(data["events"])
         recent_moods = data["moods"][:5]  # Last 5 moods
-        mood_score = sum(1 for m in recent_moods if m in ("sparkle", "curious", "playful")) / max(1, len(recent_moods))
-        
+        mood_score = sum(1 for m in recent_moods if m in ("sparkle", "curious", "playful")) / max(
+            1, len(recent_moods)
+        )
+
         # Confidence based on activity level and positive mood
         confidence = min(1.0, 0.3 + (event_count * 0.05) + (mood_score * 0.4))
-        
+
         result[agent] = {
             "confidence": round(confidence, 2),
             "event_count": event_count,
             "last_event": data["events"][0] if data["events"] else "",
             "last_mood": data["moods"][0] if data["moods"] else "calm",
         }
-    
+
     return result
 
 
