@@ -174,5 +174,10 @@ def run_companion_session() -> None:
             input("Press Enter to continue...")
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Entry point for console script."""
     run_companion_session()
+
+
+if __name__ == "__main__":
+    main()
