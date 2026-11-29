@@ -1,13 +1,34 @@
-"""Decision Engine for Jellyfish World.
+"""Decision Engine for Jellyfish World - Jev-style typed decisions.
 
-Parses decision queries (e.g. "decide something to eat chicken, fish",
-"pick tea or coffee", "react vs vue") and produces calm, reasoned choices.
+Provides:
+- decide_offline(): Typed decision API with calibrated confidence
+- decide_choice(): Choice decision (backward compatible)
+- is_decision_query(): Detect decision queries
+- extract_options(): Extract options from text
+
+Uses model backend with fallback chain:
+1. cactus-mlx (Mac with mlx)
+2. cactus-compute (pip installable)
+3. ONNX runtime (local models)
+4. Heuristic fallback
 """
-
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
+import time
+from dataclasses import dataclass
+from enum import Enum
+from typing import Optional, Any, Union
+
+from src.ai.types import Decision, DecisionType, ModelBackend, get_confidence_label
+from src.ai.calibration import get_calibration_manager
+
+logger = logging.getLogger("jellyfish.ai.decision_engine")
+
+# Import model backend
+from src.ai.model_backend import get_registry, BackendRegistry, ModelResult
 
 
 def is_decision_query(text: str) -> bool:
@@ -116,7 +137,7 @@ def decide_choice(
     jellyfish_name: str = "Aurelia",
     mood: str = "calm",
 ) -> tuple[str, float, str]:
-    """Evaluate options and pick one calmly.
+    """Evaluate options and pick one calmly (backward compatible).
 
     Returns:
         (choice: str, confidence: float, explanation: str)
@@ -132,10 +153,8 @@ def decide_choice(
         )
 
     # Deterministic scoring based on seed hash of the situation and options
-    # Use full option text in hash to avoid collisions between different situations
     scores = []
     for opt in options:
-        # Hash includes full option text and situation for uniqueness
         h = int(hashlib.sha256(f"{situation}:{opt}".encode()).hexdigest(), 16)
         score = (h % 100) + 1
         scores.append(score)
@@ -156,3 +175,152 @@ def decide_choice(
     reason = reasons[h_reason % len(reasons)]
 
     return picked, confidence, reason
+
+
+# ─── New Jev-style API ─────────────────────────────────────────────────────────
+
+def decide_offline(
+    decision_type: Union[str, DecisionType],
+    context: str,
+    options: Optional[list[str]] = None,
+    model_backend: Union[str, ModelBackend] = ModelBackend.AUTO,
+    jellyfish_name: str = "Aurelia",
+    mood: str = "calm",
+    seed: int = 0,
+) -> Decision:
+    """Make a typed decision using offline model backend.
+
+    This is the main Jev-style API - returns typed decisions with calibrated confidence.
+
+    Args:
+        decision_type: Type of decision (choice, bool, score, enum)
+        context: Decision context/query
+        options: Available options for choice decisions
+        model_backend: Backend to use (auto selects best available)
+        jellyfish_name: User's jellyfish name
+        mood: Current mood (affects explanation style)
+        seed: Random seed for deterministic results (default 0)
+
+    Returns:
+        Decision object with typed output and calibrated confidence
+    """
+    if isinstance(decision_type, str):
+        decision_type = DecisionType(decision_type)
+    
+    start_time = time.time()
+    
+    # Get backend registry
+    registry = get_registry(seed=seed)
+    backend = registry.get_backend(model_backend.value if isinstance(model_backend, ModelBackend) else model_backend)
+    
+    # Make decision
+    model_result: ModelResult = registry.decide(
+        context=context,
+        options=options or [],
+        decision_type=decision_type,
+        backend=model_backend.value if isinstance(model_backend, ModelBackend) else model_backend,
+    )
+    
+    latency_ms = (time.time() - start_time) * 1000
+    
+    # Apply calibration to raw confidence
+    try:
+        calibrator = get_calibration_manager()
+        raw_confidence = model_result.confidence
+        confidence = calibrator.get_calibrated_confidence(raw_confidence)
+    except Exception:
+        # Calibration is best-effort; never block a decision
+        confidence = model_result.confidence
+    
+    # Build output based on decision type
+    if decision_type == DecisionType.CHOICE:
+        choice = model_result.output
+        
+        explanation = _build_explanation(
+            choice=choice,
+            confidence=confidence,
+            context=context,
+            mood=mood,
+            jellyfish_name=jellyfish_name,
+        )
+        
+        return Decision(
+            type="decision_choice",
+            context=context,
+            choice=choice,
+            options=options or [],
+            confidence=confidence,
+            explanation=explanation,
+            model_backend=model_result.backend,
+            calibrated=confidence != raw_confidence,
+            latency_ms=latency_ms,
+        )
+    
+    elif decision_type == DecisionType.BOOL:
+        output = model_result.output
+        
+        explanation = f"A calm current suggests " + ("yes" if output else "no") + f" ({confidence * 100:.0f}% confidence)."
+        
+        return Decision(
+            type="decision_bool",
+            context=context,
+            decision=output,
+            confidence=confidence,
+            explanation=explanation,
+            model_backend=model_result.backend,
+            calibrated=confidence != raw_confidence,
+            latency_ms=latency_ms,
+        )
+    
+    elif decision_type == DecisionType.SCORE:
+        score = model_result.output
+        
+        return Decision(
+            type="decision_score",
+            context=context,
+            score=round(score, 4),
+            confidence=confidence,
+            explanation=f"The tide reads {score:.1%} ({confidence * 100:.0f}% confidence).",
+            model_backend=model_result.backend,
+            calibrated=confidence != raw_confidence,
+            latency_ms=latency_ms,
+        )
+    
+    else:  # ENUM
+        value = model_result.output
+        
+        return Decision(
+            type="decision_enum",
+            context=context,
+            value=value,
+            confidence=confidence,
+            explanation=f"The deep currents whisper {value} ({confidence * 100:.0f}% confidence).",
+            model_backend=model_result.backend,
+            calibrated=confidence != raw_confidence,
+            latency_ms=latency_ms,
+        )
+
+
+def _build_explanation(
+    choice: str,
+    confidence: float,
+    context: str,
+    mood: str,
+    jellyfish_name: str,
+) -> str:
+    """Build poetic explanation for a choice decision."""
+    reasons = [
+        f"Between these, my translucent bell drifts toward {choice} ({confidence * 100:.0f}% confidence). It carries a smoother current.",
+        f"Floating quietly through the choices, {choice} shines with a clearer bioluminescent glow ({confidence * 100:.0f}% confidence).",
+        f"I suggest {choice} ({confidence * 100:.0f}% confidence). It brings balance and ease to the moment.",
+    ]
+    
+    # Hash the choice for deterministic reason selection
+    h = int(hashlib.sha256(f"reason:{choice}".encode()).hexdigest(), 16)
+    reason = reasons[h % len(reasons)]
+    
+    return reason
+
+
+# Convenience alias
+decide = decide_offline

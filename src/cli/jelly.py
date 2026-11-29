@@ -5,15 +5,208 @@ Commands:
 - `jelly connect`: Connect jellyfish to external AI coding agents
 - `jelly disconnect`: Disconnect jellyfish from external AI coding agents
 - `jelly autostart`: Manage terminal startup integration
+- `jelly login`: Login with Google OAuth to register with registry server
+- `jelly logout`: Clear local credentials
+- `jelly whoami`: Show current user info
+- `jelly sync`: Push/pull state to/from registry server
+- `jelly decide`: Get an offline ML-based decision from Jev engine
 """
 
 from __future__ import annotations
 
 import argparse
-
+import sys
 from rich.console import Console
+from rich.table import Table
+from rich.panel import Panel
 
 from src.ui.palette import get_theme
+
+
+def handle_login(args: argparse.Namespace) -> int:
+    """Handle login command."""
+    from src.auth.flow import initiate_oauth, complete_registration
+    from src.auth.config import save_config, LocalConfig
+    
+    console = Console()
+    
+    print(f"[cyan]🌊 Jellyfish Registration[/cyan]")
+    print(f"Opening Google OAuth for registry server...")
+    print()
+    
+    try:
+        result = initiate_oauth(jellyfish_name=args.name, oauth_url=args.url)
+        
+        console.print(Panel(
+            f"[bold]Step 1: Authorization[/bold]\n"
+            f"Click the link or copy into browser:\n\n"
+            f"[blue underline]{result['auth_url']}[/]\n\n"
+            f"After authenticating with Google, the registry will respond.\n"
+            f"Then use 'jelly sync' to complete registration.",
+            title="Jellyfish Login",
+            border_style="cyan",
+        ))
+        
+        return 0
+    except Exception as e:
+        console.print(f"[red]❌ Login failed: {e}[/red]")
+        return 1
+
+
+def handle_logout(args: argparse.Namespace) -> int:
+    """Handle logout command."""
+    from src.auth.config import clear_config
+    from src.bootstrap import ensure_project_root_on_path
+    ensure_project_root_on_path()
+    
+    console = Console()
+    
+    if args.yes or console.input("Clear local credentials? [y/N] ").lower() == "y":
+        clear_config()
+        console.print("[green]✅ Logged out successfully[/green]")
+        return 0
+    return 0
+
+
+def handle_whoami(args: argparse.Namespace) -> int:
+    """Handle whoami command."""
+    from src.auth.config import load_config
+    from rich.progress import Progress, Spinner
+    
+    console = Console()
+    
+    config = load_config()
+    
+    if not config.is_authenticated:
+        console.print("[yellow]🤖 Not registered[/yellow]")
+        console.print("  Run 'jelly login' to register with a registry server.")
+        return 0
+    
+    print()
+    table = Table(title="Jellyfish Identity", show_header=False)
+    table.add_row("[bold]Jellyfish Name:[/bold]", f"[cyan]{config.jellyfish_name}[/cyan]")
+    table.add_row("[bold]Birth Number:[/bold]", f"[magenta]#{config.number}[/magenta]")
+    table.add_row("[bold]Founder:[/bold]", "[green]Yes★[/green]" if config.is_founder else "[dim]No[/dim]")
+    table.add_row("[bold]Registry:[/bold]", config.registry_url)
+    table.add_row("[bold]Last Sync:[/bold]", config.last_sync or "[dim]never[/dim]")
+    console.print(table)
+    return 0
+
+
+def handle_sync(args: argparse.Namespace) -> int:
+    """Handle sync command."""
+    from src.auth.config import load_config
+    from src.auth.sync import sync_push, sync_pull
+    import json
+    
+    console = Console()
+    config = load_config()
+    
+    if not config.is_authenticated:
+        console.print("[red]❌ Not authenticated. Run 'jelly login' first.[/red]")
+        return 1
+    
+    console.print(f"[cyan]🔄 Syncing with registry...[/cyan]")
+    
+    try:
+        if args.direction == "push":
+            from src.bridge.mcp_server import STATE
+            result = sync_push(state=STATE.copy())
+        else:
+            result = sync_pull()
+        
+        if result.get("success"):
+            console.print("[green]✅ Sync completed[/green]")
+            if "state" in result:
+                console.print(json.dumps(result["state"], indent=2))
+        else:
+            console.print(f"[red]❌ Sync failed: {result.get('error', 'Unknown error')}[/red]")
+            return 1
+        
+        return 0
+    except Exception as e:
+        console.print(f"[red]❌ Sync error: {e}[/red]")
+        return 1
+
+
+def handle_decide(args: argparse.Namespace) -> int:
+    """Handle decide command - Jev-style typed decisions."""
+    from src.ai.decision_engine import decide_offline
+    from src.ai.types import DecisionType
+    from rich.console import Console
+    from rich.panel import Panel
+    
+    console = Console()
+    
+    try:
+        decision_type = DecisionType(args.type)
+    except ValueError:
+        console.print(f"[red]❌ Invalid decision type: {args.type}[/red]")
+        console.print("Valid types: choice, bool, score, enum")
+        return 1
+    
+    # Build options from args if provided
+    options = args.options if args.options else None
+    
+    # Show context if provided
+    context = args.context or "Make a decision about what to do"
+    
+    console.print(f"\n[cyan]🧠 Asking: {context}[/cyan]\n")
+    
+    try:
+        result = decide_offline(
+            decision_type=decision_type,
+            context=context,
+            options=options,
+            model_backend=args.backend,
+        )
+        
+        # Display result based on decision type
+        conf_pct = result.confidence * 100
+        border = "green" if result.confidence >= 0.8 else "yellow" if result.confidence >= 0.6 else "red"
+        
+        if decision_type == DecisionType.CHOICE:
+            output = result.choice or ""
+            console.print(Panel(
+                f"[bold green]{output}[/bold green]\n\n"
+                f"[dim]{result.explanation}[/dim]\n"
+                f"[dim]confidence: {conf_pct:.0f}% | backend: {result.model_backend}[/dim]",
+                title=f"Choice ({conf_pct:.0f}% confidence)",
+                border_style=border,
+            ))
+        elif decision_type == DecisionType.BOOL:
+            output = bool(result.decision)
+            msg = "Yes" if output else "No"
+            console.print(Panel(
+                f"[bold green]{msg}[/bold green]\n\n"
+                f"[dim]{result.explanation}[/dim]\n"
+                f"[dim]confidence: {conf_pct:.0f}% | backend: {result.model_backend}[/dim]",
+                title=f"Decision ({conf_pct:.0f}% confidence)",
+                border_style=border,
+            ))
+        elif decision_type == DecisionType.SCORE:
+            output = result.score or 0.0
+            console.print(Panel(
+                f"[bold cyan]{output:.1%}[/bold cyan]\n\n"
+                f"[dim]{result.explanation}[/dim]\n"
+                f"[dim]confidence: {conf_pct:.0f}% | backend: {result.model_backend}[/dim]",
+                title=f"Score ({conf_pct:.0f}% confidence)",
+                border_style=border,
+            ))
+        else:  # enum
+            output = result.value or ""
+            console.print(Panel(
+                f"[bold magenta]{output}[/bold magenta]\n\n"
+                f"[dim]{result.explanation}[/dim]\n"
+                f"[dim]confidence: {conf_pct:.0f}% | backend: {result.model_backend}[/dim]",
+                title=f"Enum ({conf_pct:.0f}% confidence)",
+                border_style=border,
+            ))
+        
+        return 0
+    except Exception as e:
+        console.print(f"[red]❌ Decision failed: {e}[/red]")
+        return 1
 
 
 def main():
@@ -61,6 +254,33 @@ def main():
     autostart_p = subparsers.add_parser("autostart", help="Manage terminal startup integration")
     autostart_p.add_argument("action", choices=["on", "off", "status"], help="Action to perform")
     autostart_p.add_argument("--yes", "-y", action="store_true", help="Skip confirmation prompts")
+
+    # login command (new)
+    login_p = subparsers.add_parser("login", help="Login with Google OAuth to register with registry server")
+    login_p.add_argument("--name", "-n", default="Aurelia", help="Your chosen jellyfish name (default: Aurelia)")
+    login_p.add_argument("--url", "-u", default="http://localhost:8000", help="Registry server URL")
+
+    # logout command (new)
+    logout_p = subparsers.add_parser("logout", help="Clear local credentials")
+    logout_p.add_argument("--yes", "-y", action="store_true", help="Skip confirmation prompts")
+
+    # whoami command (new)
+    whoami_p = subparsers.add_parser("whoami", help="Show current user info")
+
+    # sync command (new)
+    sync_p = subparsers.add_parser("sync", help="Push/pull state to/from registry server")
+    sync_p.add_argument("direction", nargs="?", default="pull", choices=["push", "pull"], help="Sync direction")
+    sync_p.add_argument("--yes", "-y", action="store_true", help="Auto-confirm")
+
+    # decide command (new)
+    decide_p = subparsers.add_parser("decide", help="Get an offline ML-based decision from Jev engine")
+    decide_p.add_argument("type", nargs="?", default="choice", choices=["choice", "bool", "score", "enum"],
+                           help="Decision type (default: choice)")
+    decide_p.add_argument("--context", "-c", help="Decision context/query")
+    decide_p.add_argument("--options", "-o", nargs="+", help="Available options (for choice type)")
+    decide_p.add_argument("--backend", "-b", default="auto", 
+                          choices=["auto", "onnx", "heuristic", "cactus_mlx", "cactus_compute"],
+                          help="Model backend to use (default: auto)")
 
     # prompt command - persistent terminal status bar
     prompt_p = subparsers.add_parser("prompt", help="Emit prompt bar shell code for PS1/PROMPT")
@@ -133,6 +353,22 @@ def main():
             enable_autostart(console, assume_yes=args.yes)
         elif args.action == "off":
             disable_autostart(console, assume_yes=args.yes)
+
+    # New identity commands
+    elif args.command == "login":
+        sys.exit(handle_login(args))
+
+    elif args.command == "logout":
+        sys.exit(handle_logout(args))
+
+    elif args.command == "whoami":
+        sys.exit(handle_whoami(args))
+
+    elif args.command == "sync":
+        sys.exit(handle_sync(args))
+
+    elif args.command == "decide":
+        sys.exit(handle_decide(args))
 
     elif args.command == "prompt":
         from src.ui.bar import emit_prompt_code

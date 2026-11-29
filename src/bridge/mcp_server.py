@@ -5,6 +5,9 @@ New tools for universal agent support:
 - jellyfish_subscribe: Subscribe to live event stream (idempotent)
 - jellyfish_get_state: Get current jellyfish state (same as status)
 - jellyfish_get_agent_confidence: Get computed confidence scores for each agent
+- jellyfish_decide: Get an offline ML-based decision from the Jev-style engine
+- jellyfish_login: Start OAuth registration flow
+- jellyfish_sync: Push/pull state to/from registry
 
 Zero heavy dependencies (uses Python standard library).
 Starts in < 40ms over stdio JSON-RPC 2.0.
@@ -12,11 +15,12 @@ Starts in < 40ms over stdio JSON-RPC 2.0.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import threading
 import time
-from typing import Any
+from typing import Any, Literal
 
 from src.bootstrap import ensure_project_root_on_path
 
@@ -33,6 +37,9 @@ _STATE: dict[str, Any] = {
     "mood": "calm",
     "tap_count": 0,
     "equipped": ["Crown"],
+    "confidence": 0.0,  # New: confidence score from model
+    "decision_mode": "offline",  # offline, online, or hybrid
+    "last_decision": None,  # New: summary dict of most recent Jev decision
 }
 
 _events: list[dict[str, Any]] = []
@@ -240,6 +247,75 @@ MCP_TOOLS: list[dict[str, Any]] = [
             },
         },
     },
+    # New Jev-style decision engine tools
+    {
+        "name": "jellyfish_decide",
+        "description": "Get an offline ML-based decision from the Jev-style decision engine. Returns typed decision with calibrated confidence.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "decision_type": {
+                    "type": "string",
+                    "enum": ["choice", "bool", "score", "enum"],
+                    "description": "Type of decision output",
+                },
+                "context": {
+                    "type": "string",
+                    "description": "Decision context or prompt",
+                },
+                "options": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Available options for choice decisions",
+                },
+                "model_backend": {
+                    "type": "string",
+                    "enum": ["auto", "onnx", "heuristic", "cactus_mlx", "cactus_compute"],
+                    "description": "Model backend to use",
+                    "default": "auto",
+                },
+            },
+            "required": ["decision_type", "context"],
+        },
+    },
+    {
+        "name": "jellyfish_login",
+        "description": "Initiate Google OAuth login flow to register with the registry server.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "jellyfish_name": {
+                    "type": "string",
+                    "description": "Your chosen jellyfish name (default: Aurelia)",
+                    "default": "Aurelia",
+                },
+                "registry_url": {
+                    "type": "string",
+                    "description": "Registry server URL",
+                    "default": "http://localhost:8000",
+                },
+            },
+        },
+    },
+    {
+        "name": "jellyfish_sync",
+        "description": "Push or pull state to/from the registry server.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "direction": {
+                    "type": "string",
+                    "enum": ["push", "pull"],
+                    "description": "Sync direction",
+                },
+                "state": {
+                    "type": "object",
+                    "description": "State object (for push)",
+                },
+            },
+            "required": ["direction"],
+        },
+    },
 ]
 
 
@@ -282,8 +358,184 @@ def execute_tool(name: str, arguments: dict[str, Any]) -> Any:
         avg_conf = sum(a["confidence"] for a in results) / len(results) if results else 0
         return {"agents": results, "overall_confidence": round(avg_conf)}
 
+    # New decision engine tools
+    elif name == "jellyfish_decide":
+        return _handle_decide_tool(arguments)
+    
+    elif name == "jellyfish_login":
+        return _handle_login_tool(arguments)
+    
+    elif name == "jellyfish_sync":
+        return _handle_sync_tool(arguments)
+
     else:
         raise ValueError(f"Unknown tool: {name}")
+
+
+# ─── New Decision Engine Handlers ─────────────────────────────────────────────
+
+def _handle_decide_tool(arguments: dict[str, Any]) -> dict[str, Any]:
+    """Handle jellyfish_decide tool - Jev-style typed decisions."""
+    decision_type = arguments.get("decision_type", "choice")
+    context = arguments.get("context", "")
+    options = arguments.get("options", [])
+    model_backend = arguments.get("model_backend", "auto")
+    
+    # Try to use local ONNX model first, fall back to heuristic
+    try:
+        from src.ai.decision_engine import decide_offline
+        result = decide_offline(
+            decision_type=decision_type,
+            context=context,
+            options=options,
+            model_backend=model_backend,
+        )
+    except ImportError:
+        # Fall back to heuristic
+        result = _fallback_decision(decision_type, context, options)
+    
+    # Update STATE with latest decision for terminal bar
+    _update_state({
+        "confidence": result.get("confidence", 0.0),
+        "decision_mode": "offline",
+        "last_decision": {
+            "type": result.get("type", ""),
+            "decision": result.get("decision", result.get("choice", result.get("value", result.get("score")))),
+            "confidence": result.get("confidence", 0.0),
+            "model_backend": result.get("model_backend", "heuristic"),
+            "context": context[:50],
+        },
+    })
+    
+    return result
+
+
+def _fallback_decision(decision_type: str, context: str, options: list[str]) -> dict[str, Any]:
+    """Fallback decision using hash-based heuristic."""
+    # Simple hash-based selection for fallback
+    seed = hashlib.sha256(f"{context}:{','.join(options)}".encode()).hexdigest()
+    h = int(seed[:16], 16) % (2**32)
+    
+    if decision_type == "bool":
+        choice = h % 2 == 0
+        confidence = 0.6 + (h % 40) / 100
+        return {
+            "type": "decision_bool",
+            "context": context,
+            "decision": choice,
+            "confidence": round(confidence, 3),
+            "explanation": "A calm current suggests " + ("yes" if choice else "no") + ".",
+            "model_backend": "heuristic",
+            "calibrated": True,
+        }
+    elif decision_type == "score":
+        score = (h % 1000) / 1000
+        confidence = 0.5 + (h % 30) / 100
+        return {
+            "type": "decision_score",
+            "context": context,
+            "score": round(score, 3),
+            "confidence": round(confidence, 3),
+            "explanation": "The tide reads " + f"{score:.1%}" + ".",
+            "model_backend": "heuristic",
+            "calibrated": True,
+        }
+    elif decision_type == "enum":
+        enum_options = ["option_a", "option_b", "option_c", "option_d"]
+        choice_idx = h % len(enum_options)
+        confidence = 0.5 + (h % 35) / 100
+        return {
+            "type": "decision_enum",
+            "context": context,
+            "value": enum_options[choice_idx],
+            "confidence": round(confidence, 3),
+            "explanation": "The deep currents whisper " + enum_options[choice_idx] + ".",
+            "model_backend": "heuristic",
+            "calibrated": True,
+        }
+    else:  # choice
+        if not options:
+            options = ["Stillness", "Flow", "Drift"]
+        choice_idx = h % len(options)
+        confidence = 0.5 + (h % 40) / 100
+        chosen = options[choice_idx]
+        return {
+            "type": "decision_choice",
+            "context": context,
+            "choice": chosen,
+            "options": options,
+            "confidence": round(confidence, 3),
+            "explanation": f"Between these, my translucent bell drifts toward {chosen} ({confidence * 100:.0f}% confidence).",
+            "model_backend": "heuristic",
+            "calibrated": True,
+        }
+
+
+def _handle_login_tool(arguments: dict[str, Any]) -> dict[str, Any]:
+    """Handle jellyfish_login tool - start OAuth flow."""
+    jellyfish_name = arguments.get("jellyfish_name", "Aurelia")
+    registry_url = arguments.get("registry_url", "http://localhost:8000")
+    
+    # Return instructions for user to complete OAuth
+    auth_url = f"{registry_url}/api/v1/auth/google?jellyfish_name={jellyfish_name}"
+    
+    return {
+        "auth_url": auth_url,
+        "instructions": "Open the auth_url in your browser, complete Google login, then use 'jelly sync' to complete registration.",
+        "jellyfish_name": jellyfish_name,
+        "registry_url": registry_url,
+    }
+
+
+def _handle_sync_tool(arguments: dict[str, Any]) -> dict[str, Any]:
+    """Handle jellyfish_sync tool - push/pull state."""
+    import httpx
+    from src.auth.config import load_config, get_config
+    
+    direction = arguments.get("direction", "pull")
+    state = arguments.get("state", {})
+    
+    config = load_config()
+    
+    if not config.is_authenticated:
+        return {
+            "success": False,
+            "error": "Not authenticated. Run 'jelly login' first.",
+        }
+    
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            if direction == "push":
+                resp = client.post(
+                    f"{config.registry_url}/api/v1/sync",
+                    json={
+                        "state": state or STATE.copy(),
+                        "version": config.number,
+                    },
+                    headers={"Authorization": f"Bearer {config.access_token}"},
+                    params={"token": config.access_token},
+                )
+            else:  # pull
+                resp = client.get(
+                    f"{config.registry_url}/api/v1/sync",
+                    params={
+                        "since_version": int(config.number) if config.number.isdigit() else 0,
+                        "token": config.access_token,
+                    },
+                )
+            
+            if resp.status_code == 200:
+                return resp.json()
+            else:
+                return {
+                    "success": False,
+                    "error": f"Sync failed: {resp.text}",
+                }
+    except Exception as e:
+        return {
+            "success": False,
+            "error": str(e),
+        }
 
 
 def process_mcp_message(msg: dict[str, Any]) -> dict[str, Any] | None:

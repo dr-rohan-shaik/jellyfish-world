@@ -15,6 +15,23 @@ Requires-Dist: httpx>=0.27.0; extra == "byok"
 Provides-Extra: ws
 Requires-Dist: websockets>=14.0; extra == "ws"
 Requires-Dist: pyyaml>=6.0; extra == "ws"
+Provides-Extra: mlx
+Requires-Dist: mlx>=0.20.0; extra == "mlx"
+Requires-Dist: cactus-mlx>=0.1.0; extra == "mlx"
+Provides-Extra: cactus
+Requires-Dist: cactus-compute>=0.1.0; extra == "cactus"
+Provides-Extra: onnx
+Requires-Dist: onnxruntime>=1.18.0; extra == "onnx"
+Requires-Dist: onnx>=1.16.0; extra == "onnx"
+Provides-Extra: full
+Requires-Dist: httpx>=0.27.0; extra == "full"
+Requires-Dist: mlx>=0.20.0; extra == "full"
+Requires-Dist: cactus-mlx>=0.1.0; extra == "full"
+Requires-Dist: cactus-compute>=0.1.0; extra == "full"
+Requires-Dist: onnxruntime>=1.18.0; extra == "full"
+Requires-Dist: onnx>=1.16.0; extra == "full"
+Requires-Dist: websockets>=14.0; extra == "full"
+Requires-Dist: pyyaml>=6.0; extra == "full"
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0.0; extra == "dev"
 Requires-Dist: ruff>=0.5.0; extra == "dev"
@@ -24,6 +41,18 @@ Requires-Dist: pytest-cov>=4.1.0; extra == "dev"
 # Jellyfish World 🪼
 
 A calm, cosmetic-driven terminal world where each user owns exactly one AI jellyfish that floats in their terminal and answers when called.
+
+## ⚡ Quick Install
+
+```powershell
+# From GitHub (latest main)
+pip install git+https://github.com/dr-rohan-shaik/jellyfish-world.git
+
+# Or with optional extras
+pip install "jellyfish-world[byok,ws] @ git+https://github.com/dr-rohan-shaik/jellyfish-world.git"
+```
+
+Requires **Python 3.11+**.
 
 ---
 
@@ -125,6 +154,11 @@ Requires the `ws` extra: `pip install jellyfish-world[ws]`
 
 Run all automated unit tests:
 ```powershell
-pip install -e .[dev,ws]
+# From a local clone
+git clone https://github.com/dr-rohan-shaik/jellyfish-world.git
+cd jellyfish-world
+pip install -e .[dev,byok,ws]
 pytest tests
 ```
+
+CI runs: `ruff check`, `ruff format --check`, `mypy`, `pytest --cov=src --cov-fail-under=60`

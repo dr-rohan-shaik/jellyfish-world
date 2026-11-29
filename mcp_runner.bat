@@ -1,2 +1,2 @@
 @echo off
-"C:\Users\rohan\.gemini\antigravity\scratch\jellyfish_world\venv\Scripts\python.exe" "C:\Users\rohan\.gemini\antigravity\scratch\jellyfish_world\src\cli\jelly.py" mcp
+"C:\Users\hp\AppData\Local\Programs\Python\Python312\python.exe" "C:\Users\hp\jellyfish-world\src\bridge\mcp_server.py"

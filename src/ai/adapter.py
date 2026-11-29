@@ -1,7 +1,7 @@
 """AI Adapter interface and unified response coordinator for Jellyfish World.
 
 Coordinates:
-- Decision requests (extract options, score probabilities, pick choice)
+- Jev-style typed decisions (offline ML model with calibrated confidence)
 - Contextual semantic dialogue (calm thoughts, bug advice, lore)
 - Optional BYOK remote endpoints (with automatic offline fallback)
 - Strict locked-rule guardrail enforcement
@@ -12,9 +12,17 @@ from __future__ import annotations
 import logging
 import os
 import sys
+from typing import Optional, Dict, Any
 
-from src.ai.decision_engine import decide_choice, extract_options, is_decision_query
+from src.ai.decision_engine import (
+    decide,
+    decide_offline,
+    decide_choice,
+    extract_options,
+    is_decision_query,
+)
 from src.ai.semantic_engine import generate_semantic_reply
+from src.ai.types import Decision, DecisionType, ModelBackend
 
 # Configure logger for BYOK warnings
 _logger = logging.getLogger("jellyfish.ai.adapter")
@@ -31,13 +39,23 @@ def query_jellyfish_ai(
     mood: str = "calm",
     is_founder: bool = True,
 ) -> str:
-    """Generate in-character response to user input."""
+    """Generate in-character response to user input.
+
+    Uses new Jev-style decision engine when a decision is being made,
+    falling back to semantic engine for general dialogue.
+    """
     # Check 1: Is this a decision query?
     if is_decision_query(message):
         options = extract_options(message)
         if len(options) >= 2 or (len(options) == 1 and options[0].lower() != message.lower()):
-            choice, conf, explanation = decide_choice(message, options, jellyfish_name, mood)
-            return explanation
+            decision = decide_offline(
+                decision_type=DecisionType.CHOICE,
+                context=message,
+                options=options,
+                jellyfish_name=jellyfish_name,
+                mood=mood,
+            )
+            return decision.explanation or f"I choose {decision.choice}."
 
     # Check 2: BYOK remote provider if configured
     provider = os.environ.get("AI_PROVIDER", "smart_scripted").lower()
@@ -51,8 +69,8 @@ def query_jellyfish_ai(
             model = os.environ.get("AI_MODEL", "gpt-4o-mini")
 
             sys_prompt = (
-                f"You are {jellyfish_name}, a calm bioluminescent jellyfish companion (#00001 founder) "
-                f"living in a terminal world. Current mood: {mood}. "
+                f"You are {jellyfish_name}, a calm bioluminescent jellyfish companion "
+                f"(#00001 founder) living in a terminal world. Current mood: {mood}. "
                 "Respond in 1 to 2 gentle, poetic, and serene sentences. "
                 "NEVER mention being an AI or language model. Never claim pain or sickness. "
                 "Stay completely in character."
@@ -95,3 +113,24 @@ def query_jellyfish_ai(
 
     # Default: High-quality local semantic engine
     return generate_semantic_reply(message, jellyfish_name, mood)
+
+
+def get_decision_response(
+    decision_type: DecisionType | str,
+    context: str,
+    options: Optional[list[str]] = None,
+    **kwargs: Any,
+) -> Decision:
+    """Get a typed decision response from Jev engine.
+
+    This is the new typed API for programmatic decision making.
+    """
+    if isinstance(decision_type, str):
+        decision_type = DecisionType(decision_type)
+    
+    return decide_offline(
+        decision_type=decision_type,
+        context=context,
+        options=options,
+        **kwargs,
+    )

@@ -56,7 +56,8 @@ class BarConfig:
     position: str = "bottom"  # "top" or "bottom"
     interval: float = 1.0  # Update interval in seconds
     compact: bool = False  # Compact single-line mode
-    sections: list[str] = field(default_factory=lambda: ["identity", "git", "agents", "tests"])
+    sections: list[str] = field(default_factory=lambda: ["identity", "decisions", "git", "agents", "tests"])
+    show_decisions: bool = True  # Show confidence indicator section
 
     @classmethod
     def from_args(
@@ -65,13 +66,15 @@ class BarConfig:
         interval: float = 1.0,
         compact: bool = False,
         sections: list[str] | None = None,
+        show_decisions: bool = True,
     ) -> BarConfig:
         """Create config from CLI arguments."""
         return cls(
             position=position,
             interval=interval,
             compact=compact,
-            sections=sections or ["identity", "git", "agents", "tests"],
+            sections=sections or ["identity", "decisions", "git", "agents", "tests"],
+            show_decisions=show_decisions,
         )
 
     @classmethod
@@ -257,6 +260,65 @@ class BarRenderer:
 
         return text
 
+    def _render_decisions_section(self, compact: bool = False) -> Text:
+        """Render the decisions/confidence section.
+
+        Shows: confidence level indicator, last decision type/result
+        """
+        with _state_lock:
+            confidence = STATE.get("confidence", 0.0)
+            decision_mode = STATE.get("decision_mode", "offline")
+            last_decision = STATE.get("last_decision")
+
+        text = Text()
+
+        if last_decision is None:
+            if compact:
+                text.append("🧠 idle", style="dim")
+            else:
+                text.append(" | ", style="dim")
+                text.append("🧠 idle", style="dim")
+        else:
+            conf = last_decision.get("confidence", 0.0)
+            decision_val = last_decision.get("decision", "")
+            decision_type = last_decision.get("type", "").replace("decision_", "")
+            backend = last_decision.get("model_backend", "heuristic")
+            context = last_decision.get("context", "")
+
+            # Confidence color
+            if conf >= 0.8:
+                conf_color = "green"
+                conf_glyph = "🟢"
+            elif conf >= 0.6:
+                conf_color = "yellow"
+                conf_glyph = "🟡"
+            else:
+                conf_color = "red"
+                conf_glyph = "🔴"
+
+            if compact:
+                # Compact: 🧠 🟢 85% choice
+                text.append(f"{conf_glyph} ", style=f"bold {conf_color}")
+                text.append(f"{conf * 100:.0f}%", style=conf_color)
+                text.append(f" {decision_type[:4]}", style="dim")
+            else:
+                # Full: | 🧠 🟢 85% choice (heuristic): "use TypeScript"
+                text.append(" | ", style="dim")
+                text.append("🧠 ", style="bold cyan")
+                text.append(f"{conf_glyph} ", style=f"bold {conf_color}")
+                text.append(f"{conf * 100:.0f}%", style=conf_color)
+                text.append(f" {decision_type}", style="dim")
+                text.append(f" ({backend})", style="dim")
+                if decision_val:
+                    text.append(f": ", style="dim")
+                    # Truncate decision value
+                    dv = str(decision_val)
+                    if len(dv) > 30:
+                        dv = dv[:27] + "..."
+                    text.append(f"\"{dv}\"", style="bold")
+
+        return text
+
     def compose(
         self,
         position: str | None = None,
@@ -285,6 +347,8 @@ class BarRenderer:
 
             if section_name == "identity":
                 section_parts.append(self._render_identity_section(compact))
+            elif section_name == "decisions":
+                section_parts.append(self._render_decisions_section(compact))
             elif section_name == "git":
                 section_parts.append(self._render_git_section(compact))
             elif section_name == "agents":
@@ -314,6 +378,7 @@ def create_bar_renderer(
     interval: float = 1.0,
     compact: bool = False,
     sections: list[str] | None = None,
+    show_decisions: bool = True,
 ) -> BarRenderer:
     """Factory function to create a BarRenderer with config."""
     config = BarConfig.from_args(
@@ -321,5 +386,6 @@ def create_bar_renderer(
         interval=interval,
         compact=compact,
         sections=sections,
+        show_decisions=show_decisions,
     )
     return BarRenderer(config)
