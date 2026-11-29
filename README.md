@@ -2,6 +2,18 @@
 
 A calm, cosmetic-driven terminal world where each user owns exactly one AI jellyfish that floats in their terminal and answers when called.
 
+## ⚡ Quick Install
+
+```powershell
+# From GitHub (latest main)
+pip install git+https://github.com/dr-rohan-shaik/jellyfish-world.git
+
+# Or with optional extras
+pip install "jellyfish-world[byok,ws] @ git+https://github.com/dr-rohan-shaik/jellyfish-world.git"
+```
+
+Requires **Python 3.11+**.
+
 ---
 
 ## 🪼 Companion Dashboard
@@ -102,6 +114,11 @@ Requires the `ws` extra: `pip install jellyfish-world[ws]`
 
 Run all automated unit tests:
 ```powershell
-pip install -e .[dev,ws]
+# From a local clone
+git clone https://github.com/dr-rohan-shaik/jellyfish-world.git
+cd jellyfish-world
+pip install -e .[dev,byok,ws]
 pytest tests
 ```
+
+CI runs: `ruff check`, `ruff format --check`, `mypy`, `pytest --cov=src --cov-fail-under=60`
