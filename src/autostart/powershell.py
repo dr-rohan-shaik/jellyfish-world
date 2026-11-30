@@ -45,13 +45,12 @@ def has_jellyfish_block(content: str) -> bool:
 def generate_powershell_block(python_path: str, cli_path: str) -> str:
     """Generate the exact block to insert into $PROFILE."""
     py = str(python_path).replace("\\", "/")
-    str(cli_path).replace("\\", "/")
-    companion = str(Path(cli_path).parent.parent / "companion" / "session.py").replace("\\", "/")
+    cli = str(cli_path).replace("\\", "/")
     return (
         f"{START_MARKER}\n"
         f"# Automatically added by Jellyfish World - do not edit directly\n"
         f"function global:jellyfish {{\n"
-        f'    & "{py}" "{companion}" $args\n'
+        f'    & "{py}" "{cli}" $args\n'
         f"}}\n"
         f"{END_MARKER}\n"
     )

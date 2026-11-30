@@ -17,7 +17,9 @@ from rich.console import Console
 from rich.live import Live
 from rich.theme import Theme
 
+from src.ai.metrics import get_all_metrics_summary
 from src.bridge.mcp_server import _STATE, _state_lock, get_events
+from src.companion.agent_watcher import get_agent_confidence_map
 from src.companion.bar_renderer import BarConfig, BarRenderer, MoodGlyph
 from src.ui.palette import get_theme, is_no_color
 
@@ -216,14 +218,66 @@ def emit_prompt_code(
     mood_glyph = MoodGlyph.get(mood)
     base = f"{mood_glyph} {name}|{taps}"
 
-    if compact:
-        prompt_text = base
-    else:
+    # Add per-agent metrics if not compact
+    if not compact:
+        confidence_map = get_agent_confidence_map()
+        metrics_summaries = get_all_metrics_summary()
+
+        if confidence_map or metrics_summaries:
+            # Build combined agent data
+            agents: dict[str, dict] = {}
+            for agent, data in confidence_map.items():
+                agents[agent] = {
+                    "confidence": data.get("confidence", 0) / 100.0,
+                    "mood": data.get("last_mood", "calm"),
+                    "last_event": data.get("last_event", ""),
+                }
+            for m in metrics_summaries:
+                agent = m.get("agent", "")
+                if agent:
+                    if agent not in agents:
+                        agents[agent] = {}
+                    agents[agent].update(m)
+
+            # Add agent indicators to prompt
+            agent_parts = []
+            for agent, data in sorted(
+                agents.items(), key=lambda x: x[1].get("confidence", 0), reverse=True
+            )[:3]:
+                conf = data.get("confidence", 0)
+                novelty = data.get("novelty", 0)
+                latency = data.get("latency_ms", 0)
+
+                # Confidence glyph
+                if conf >= 0.8:
+                    conf_glyph = "🟢"
+                elif conf >= 0.6:
+                    conf_glyph = "🟡"
+                else:
+                    conf_glyph = "🔴"
+
+                # Mood glyph
+                mood = data.get("mood", "calm")
+                agent_glyph = MoodGlyph.get(mood)
+
+                # Build mini status: 🤖claude 🟢85% 🌌████░ ⚡120ms
+                part = f"🤖{agent[:6]} {agent_glyph} {conf_glyph}{int(conf * 100)}%"
+                if novelty > 0:
+                    nov_bar = "█" * int(novelty * 5) + "░" * (5 - int(novelty * 5))
+                    part += f" 🌌{nov_bar}"
+                if latency > 0:
+                    part += f" ⚡{latency:.0f}ms"
+                agent_parts.append(part)
+
+            if agent_parts:
+                base += " | " + " · ".join(agent_parts)
+
         events = get_events(10)
         if events:
             last_event = events[-1].get("event", "")[:30]
             base += f" ⋯{last_event}"
-        prompt_text = base
+
+    prompt_text = base
 
     if quiet:
         return

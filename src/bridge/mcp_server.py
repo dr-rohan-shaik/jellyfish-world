@@ -100,8 +100,15 @@ def add_event(agent: str, event: str, mood: str) -> dict[str, Any]:
 
 
 def get_events(limit: int = 100) -> list[dict[str, Any]]:
+    """Get recent events, newest first.
+
+    Args:
+        limit: Maximum number of events to return (positive = newest first, -1 = all)
+    """
     with _events_lock:
-        return _events[-limit:] if limit > 0 else list(reversed(_events))
+        if limit > 0:
+            return list(reversed(_events[-limit:]))
+        return list(reversed(_events))
 
 
 def register_subscriber(client_id: str, capabilities: dict[str, Any]) -> str:
@@ -134,7 +141,7 @@ def compute_agent_confidence(agent: str) -> dict[str, Any]:
     event_text = last_event.get("event", "").lower()
     if any(k in event_text for k in ("success", "passed", "fixed", "done", "complete", "correct")):
         score += 30
-    if any(k in event_text for k in ("build", "compile", "compile", "success")):
+    if any(k in event_text for k in ("build", "compile", "success")):
         score += 25
     if any(k in event_text for k in ("refactor", "improve", "optimize")):
         score += 20

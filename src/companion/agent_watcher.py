@@ -19,6 +19,7 @@ from typing import Any
 
 from rich.table import Table
 
+from src.ai.metrics import get_all_metrics, update_agent_metrics
 from src.ui.palette import Palette
 
 # Module-level variable for test override
@@ -41,7 +42,13 @@ def get_activity_log_path() -> Path:
     return data_dir / "agent_activity.json"
 
 
-def record_agent_event(agent_name: str, event_text: str, mood: str = "calm") -> None:
+def record_agent_event(
+    agent_name: str,
+    event_text: str,
+    mood: str = "calm",
+    confidence: float = 0.5,
+    start_time: float | None = None,
+) -> None:
     """Record a new event from an external AI agent."""
     log_path = get_activity_log_path()
     events: list[dict[str, Any]] = []
@@ -67,6 +74,17 @@ def record_agent_event(agent_name: str, event_text: str, mood: str = "calm") -> 
     with open(log_path, "w", encoding="utf-8") as f:
         json.dump(events, f, indent=2)
 
+    # Update real-time metrics
+    # Get recent event texts for novelty computation
+    history = [e.get("event", "") for e in events[1:11]]  # Skip the one we just added
+    update_agent_metrics(
+        agent_name=agent_name,
+        event_text=event_text,
+        confidence=confidence,
+        start_time=start_time,
+        agent_history=history,
+    )
+
 
 def get_recent_agent_events() -> list[dict[str, Any]]:
     """Return list of recent agent activities."""
@@ -86,7 +104,8 @@ def get_agent_confidence_map() -> dict[str, dict[str, Any]]:
     """Return a map of agent names to their confidence data.
 
     Computes confidence based on recent activity patterns.
-    Returns dict like: {"claude": {"confidence": 0.8, "last_event": "...", "mood": "calm"}}
+    Returns dict like: {"claude": {"confidence": 0.8, "last_event": "...", "mood": "calm",
+                                    "novelty": 0.7, "coherence": 0.8, "latency_ms": 120, "token_rate": 45}}
     """
     events = get_recent_agent_events()
     agent_data: dict[str, dict[str, Any]] = {}
@@ -97,6 +116,9 @@ def get_agent_confidence_map() -> dict[str, dict[str, Any]]:
             agent_data[agent] = {"events": [], "moods": []}
         agent_data[agent]["events"].append(event.get("event", ""))
         agent_data[agent]["moods"].append(event.get("mood", "calm"))
+
+    # Get metrics from the metrics module
+    metrics_map = get_all_metrics()
 
     result = {}
     for agent, data in agent_data.items():
@@ -110,11 +132,17 @@ def get_agent_confidence_map() -> dict[str, dict[str, Any]]:
         # Confidence based on activity level and positive mood
         confidence = min(1.0, 0.3 + (event_count * 0.05) + (mood_score * 0.4))
 
+        # Merge with metrics
+        metrics = metrics_map.get(agent)
         result[agent] = {
-            "confidence": round(confidence, 2),
+            "confidence": round(confidence * 100, 2),  # Scale to 0-100 for backward compat
             "event_count": event_count,
             "last_event": data["events"][0] if data["events"] else "",
             "last_mood": data["moods"][0] if data["moods"] else "calm",
+            "novelty": metrics.novelty if metrics else 0.0,
+            "coherence": metrics.coherence if metrics else 0.0,
+            "latency_ms": metrics.latency_ms if metrics else 0.0,
+            "token_rate": metrics.token_rate if metrics else 0.0,
         }
 
     return result

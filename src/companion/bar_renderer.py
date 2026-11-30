@@ -16,8 +16,9 @@ from rich.console import Console
 from rich.text import Text
 from rich.theme import Theme
 
+from src.ai.metrics import get_all_metrics_summary
 from src.bridge.mcp_server import STATE, _state_lock
-from src.companion.agent_watcher import get_recent_agent_events
+from src.companion.agent_watcher import get_agent_confidence_map, get_recent_agent_events
 from src.companion.work_context import get_git_status_summary
 from src.ui.palette import MOOD_COLORS, Palette, is_no_color
 
@@ -57,7 +58,14 @@ class BarConfig:
     interval: float = 1.0  # Update interval in seconds
     compact: bool = False  # Compact single-line mode
     sections: list[str] = field(
-        default_factory=lambda: ["identity", "decisions", "git", "agents", "tests"]
+        default_factory=lambda: [
+            "identity",
+            "decisions",
+            "git",
+            "agents",
+            "agents_detailed",
+            "tests",
+        ]
     )
     show_decisions: bool = True  # Show confidence indicator section
 
@@ -75,7 +83,8 @@ class BarConfig:
             position=position,
             interval=interval,
             compact=compact,
-            sections=sections or ["identity", "decisions", "git", "agents", "tests"],
+            sections=sections
+            or ["identity", "decisions", "git", "agents", "agents_detailed", "tests"],
             show_decisions=show_decisions,
         )
 
@@ -201,7 +210,6 @@ class BarRenderer:
         else:
             last_event = events[0] if events else {}
             agent = last_event.get("agent", "Agent")
-            last_event.get("event", "")[:20]  # Truncate for bar
             mood = last_event.get("mood", "calm")
 
             mood_glyph = MoodGlyph.get(mood)
@@ -214,6 +222,140 @@ class BarRenderer:
                 text.append(" | ", style="dim")
                 text.append(f"🤖 {agent}", style="bold magenta")
                 text.append(f" {mood_glyph}", style=f"bold {mood_color}")
+
+        return text
+
+    def _render_agents_detailed_section(self, compact: bool = False) -> Text:
+        """Render detailed per-agent metrics with mini jellyfish and bars.
+
+        Shows: each connected agent with confidence, novelty, coherence, latency bars
+        """
+        confidence_map = get_agent_confidence_map()
+        metrics_summaries = get_all_metrics_summary()
+
+        text = Text()
+
+        if not confidence_map and not metrics_summaries:
+            if compact:
+                text.append("🤖 no agents", style="dim")
+            else:
+                text.append(" | ", style="dim")
+                text.append("🤖 no agents", style="dim")
+            return text
+
+        # Build agent list from both sources
+        agents: dict[str, dict] = {}
+        for agent, data in confidence_map.items():
+            agents[agent] = {
+                "confidence": data.get("confidence", 0) / 100.0,  # Normalize to 0-1
+                "mood": data.get("last_mood", "calm"),
+                "last_event": data.get("last_event", ""),
+            }
+        for m in metrics_summaries:
+            agent = m.get("agent", "")
+            if agent:
+                if agent not in agents:
+                    agents[agent] = {}
+                agents[agent].update(m)
+
+        if compact:
+            # Compact: show top 3 agents with mini bars
+            sorted_agents = sorted(
+                agents.items(), key=lambda x: x[1].get("confidence", 0), reverse=True
+            )[:3]
+            for i, (agent, data) in enumerate(sorted_agents):
+                if i > 0:
+                    text.append(" ", style="dim")
+
+                conf = data.get("confidence", 0)
+                novelty = data.get("novelty", 0)
+                coherence = data.get("coherence", 0)
+                latency = data.get("latency_ms", 0)
+
+                # Mini jellyfish glyph based on confidence
+                if conf >= 0.8:
+                    glyph = "🟢"
+                elif conf >= 0.6:
+                    glyph = "🟡"
+                else:
+                    glyph = "🔴"
+
+                text.append(f"{glyph}", style="bold")
+                text.append(f"{agent[:6]}", style="magenta")
+
+                # Mini horizontal bars (5 chars each)
+                conf_bar = "█" * int(conf * 5) + "░" * (5 - int(conf * 5))
+                text.append(
+                    f" C:{conf_bar}",
+                    style="green" if conf >= 0.6 else "yellow" if conf >= 0.4 else "red",
+                )
+
+                if novelty > 0:
+                    nov_bar = "█" * int(novelty * 5) + "░" * (5 - int(novelty * 5))
+                    text.append(f" N:{nov_bar}", style="cyan")
+
+                if latency > 0:
+                    # Latency bar: lower is better (green), higher is worse (red)
+                    lat_score = max(0, 1 - min(1, latency / 5000))  # Normalize: 5s = 0
+                    lat_bar = "█" * int(lat_score * 5) + "░" * (5 - int(lat_score * 5))
+                    text.append(
+                        f" L:{lat_bar}",
+                        style="green"
+                        if lat_score >= 0.6
+                        else "yellow"
+                        if lat_score >= 0.3
+                        else "red",
+                    )
+        else:
+            # Full: show all agents with detailed bars
+            for i, (agent, data) in enumerate(agents.items()):
+                if i > 0:
+                    text.append(" | ", style="dim")
+
+                conf = data.get("confidence", 0)
+                novelty = data.get("novelty", 0)
+                coherence = data.get("coherence", 0)
+                latency = data.get("latency_ms", 0)
+                token_rate = data.get("token_rate", 0)
+                mood = data.get("mood", "calm")
+
+                mood_glyph = MoodGlyph.get(mood)
+                mood_color = MOOD_COLORS.get(mood, Palette.CYAN)
+
+                # Confidence
+                conf_pct = int(conf * 100)
+                if conf >= 0.8:
+                    conf_color = "green"
+                    conf_glyph = "🟢"
+                elif conf >= 0.6:
+                    conf_color = "yellow"
+                    conf_glyph = "🟡"
+                else:
+                    conf_color = "red"
+                    conf_glyph = "🔴"
+
+                text.append(f"🤖 {agent} ", style="bold magenta")
+                text.append(f"{mood_glyph} ", style=f"bold {mood_color}")
+                text.append(f"{conf_glyph} ", style=f"bold {conf_color}")
+                text.append(f"{conf_pct}%", style=conf_color)
+
+                # Novelty bar (10 chars)
+                if novelty > 0:
+                    nov_bar = "█" * int(novelty * 10) + "░" * (10 - int(novelty * 10))
+                    text.append(f" 🌌 {nov_bar}", style="cyan")
+
+                # Coherence bar (10 chars)
+                if coherence > 0:
+                    coh_bar = "█" * int(coherence * 10) + "░" * (10 - int(coherence * 10))
+                    text.append(f" 🧩 {coh_bar}", style="magenta")
+
+                # Latency
+                if latency > 0:
+                    text.append(f" ⚡ {latency:.0f}ms", style="yellow" if latency < 1000 else "red")
+
+                # Token rate
+                if token_rate > 0:
+                    text.append(f" 📝 {token_rate:.0f}t/s", style="green")
 
         return text
 
@@ -352,6 +494,8 @@ class BarRenderer:
                 section_parts.append(self._render_git_section(compact))
             elif section_name == "agents":
                 section_parts.append(self._render_agents_section(compact))
+            elif section_name == "agents_detailed":
+                section_parts.append(self._render_agents_detailed_section(compact))
             elif section_name == "tests":
                 section_parts.append(self._render_tests_section(compact))
 

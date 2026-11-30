@@ -64,7 +64,14 @@ class TestBarConfig:
         assert config.position == "bottom"
         assert config.interval == 1.0
         assert config.compact is False
-        assert config.sections == ["identity", "decisions", "git", "agents", "tests"]
+        assert config.sections == [
+            "identity",
+            "decisions",
+            "git",
+            "agents",
+            "agents_detailed",
+            "tests",
+        ]
 
     def test_custom_values(self):
         """Test custom configuration values."""
@@ -93,7 +100,14 @@ class TestBarConfig:
         assert config.position == "bottom"
         assert config.interval == 1.0
         assert config.compact is False
-        assert config.sections == ["identity", "decisions", "git", "agents", "tests"]
+        assert config.sections == [
+            "identity",
+            "decisions",
+            "git",
+            "agents",
+            "agents_detailed",
+            "tests",
+        ]
 
 
 class TestBarRenderer:
