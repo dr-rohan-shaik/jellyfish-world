@@ -437,6 +437,12 @@ def _fallback_decision(decision_type: str, context: str, options: list[str]) -> 
     seed = hashlib.sha256(f"{context}:{','.join(options)}".encode()).hexdigest()
     h = int(seed[:16], 16) % (2**32)
 
+    ponytail_note = (
+        " Skip what isn't needed. Reuse what's already here. "
+        "Standard lib > dependency > one line > minimum that works. "
+        "Validation, error handling, security, accessibility — never cut."
+    )
+
     if decision_type == "bool":
         choice = h % 2 == 0
         confidence = 0.6 + (h % 40) / 100
@@ -445,7 +451,7 @@ def _fallback_decision(decision_type: str, context: str, options: list[str]) -> 
             context=context,
             decision=choice,
             confidence=round(confidence, 3),
-            explanation="A calm current suggests " + ("yes" if choice else "no") + ".",
+            explanation="A calm current suggests " + ("yes" if choice else "no") + "." + ponytail_note,
             model_backend="heuristic",
             calibrated=True,
         )
@@ -457,7 +463,7 @@ def _fallback_decision(decision_type: str, context: str, options: list[str]) -> 
             context=context,
             score=round(score, 3),
             confidence=round(confidence, 3),
-            explanation="The tide reads " + f"{score:.1%}" + ".",
+            explanation="The tide reads " + f"{score:.1%}" + "." + ponytail_note,
             model_backend="heuristic",
             calibrated=True,
         )
@@ -470,7 +476,7 @@ def _fallback_decision(decision_type: str, context: str, options: list[str]) -> 
             context=context,
             value=enum_options[choice_idx],
             confidence=round(confidence, 3),
-            explanation="The deep currents whisper " + enum_options[choice_idx] + ".",
+            explanation="The deep currents whisper " + enum_options[choice_idx] + "." + ponytail_note,
             model_backend="heuristic",
             calibrated=True,
         )
@@ -486,7 +492,7 @@ def _fallback_decision(decision_type: str, context: str, options: list[str]) -> 
             choice=chosen,
             options=options,
             confidence=round(confidence, 3),
-            explanation=f"Between these, my translucent bell drifts toward {chosen} ({confidence * 100:.0f}% confidence).",
+            explanation=f"Between these, my translucent bell drifts toward {chosen} ({confidence * 100:.0f}% confidence)." + ponytail_note,
             model_backend="heuristic",
             calibrated=True,
         )

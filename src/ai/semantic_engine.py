@@ -32,6 +32,8 @@ CALM_THOUGHTS = [
     "Waves may crash wildly on the ocean surface, but down here in the deep, everything is serene and undisturbed.",
     "Notice the silence between your thoughts, like the quiet stillness of the open ocean abyss.",
     "Release your shoulders and let tension dissolve into the cool saltwater. There is nothing you must rush.",
+    "The best code is the code you never wrote. Let the tide carry what doesn't need building.",
+    "Before adding, ask: does this need to exist? The smallest complete change wins.",
 ]
 
 BUG_ADVICE = [
@@ -39,12 +41,15 @@ BUG_ADVICE = [
     "When a bug resists your gaze, re-read the first assumption you took for granted. The quietest detail often hides the current.",
     "Even the most intricate reefs grow one polyps at a time. Take a deep breath, inspect the logs calmly, and the solution will reveal itself.",
     "Frustration clouds the water. Take a sip of water, relax your hands, and look at the stack trace with fresh, calm eyes.",
+    "Bug fix: grep every caller of the function you touch, then fix the root cause once in the shared code. Never cut validation at trust boundaries.",
+    "Already in this codebase? Use it the way the surrounding code does. Standard library or platform feature? Use it. Installed dependency? Use it. Never add a dependency for a few lines.",
 ]
 
 IDENTITY_LORE = [
     "I am Aurelia #00001, a founder jellyfish born in the quiet terminal sea. My golden shimmer marks the earliest waters of this world.",
     "I float beside your work as a silent companion. I remember only your name, keeping our shared waters peaceful and private.",
     "In Jellyfish World, nobody rushes and nothing expires. We drift forever through terminal currents, free of pressure.",
+    "I think like the laziest senior dev: the best code is the code never written. I solve the whole problem with the least new code.",
 ]
 
 
@@ -113,5 +118,7 @@ def generate_semantic_reply(
             "I hear you. The deep currents are patient, and I will keep a warm light burning beside your work.",
             "Soft ripples carry your words into the deep. Take your time, there is no pressure here.",
             f"I pulse gently in response, glowing {mood} in the quiet blue. Steady waters ahead.",
+            "Does it need to exist? Skip features, options, and flexibility nobody asked for. The shortest working diff wins once you know everything it must touch.",
+            "Deletion beats addition. No abstraction, wrapper, type conversion, option, config, boilerplate or 'for later' code nobody asked for.",
         ]
         return reflections[h % len(reflections)]
