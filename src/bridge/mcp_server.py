@@ -451,7 +451,10 @@ def _fallback_decision(decision_type: str, context: str, options: list[str]) -> 
             context=context,
             decision=choice,
             confidence=round(confidence, 3),
-            explanation="A calm current suggests " + ("yes" if choice else "no") + "." + ponytail_note,
+            explanation="A calm current suggests "
+            + ("yes" if choice else "no")
+            + "."
+            + ponytail_note,
             model_backend="heuristic",
             calibrated=True,
         )
@@ -476,7 +479,10 @@ def _fallback_decision(decision_type: str, context: str, options: list[str]) -> 
             context=context,
             value=enum_options[choice_idx],
             confidence=round(confidence, 3),
-            explanation="The deep currents whisper " + enum_options[choice_idx] + "." + ponytail_note,
+            explanation="The deep currents whisper "
+            + enum_options[choice_idx]
+            + "."
+            + ponytail_note,
             model_backend="heuristic",
             calibrated=True,
         )
@@ -492,7 +498,8 @@ def _fallback_decision(decision_type: str, context: str, options: list[str]) -> 
             choice=chosen,
             options=options,
             confidence=round(confidence, 3),
-            explanation=f"Between these, my translucent bell drifts toward {chosen} ({confidence * 100:.0f}% confidence)." + ponytail_note,
+            explanation=f"Between these, my translucent bell drifts toward {chosen} ({confidence * 100:.0f}% confidence)."
+            + ponytail_note,
             model_backend="heuristic",
             calibrated=True,
         )

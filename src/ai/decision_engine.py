@@ -292,7 +292,8 @@ def decide_offline(
             context=context,
             score=round(score, 4),
             confidence=confidence,
-            explanation=f"The tide reads {score:.1%} ({confidence * 100:.0f}% confidence)." + ponytail_note,
+            explanation=f"The tide reads {score:.1%} ({confidence * 100:.0f}% confidence)."
+            + ponytail_note,
             model_backend=model_result.backend,
             calibrated=confidence != raw_confidence,
             latency_ms=latency_ms,
@@ -306,7 +307,8 @@ def decide_offline(
             context=context,
             value=value,
             confidence=confidence,
-            explanation=f"The deep currents whisper {value} ({confidence * 100:.0f}% confidence)." + ponytail_note,
+            explanation=f"The deep currents whisper {value} ({confidence * 100:.0f}% confidence)."
+            + ponytail_note,
             model_backend=model_result.backend,
             calibrated=confidence != raw_confidence,
             latency_ms=latency_ms,
