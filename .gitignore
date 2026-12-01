@@ -27,3 +27,12 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+
+# Debug / temp files
+ws_*.txt
+fix_mcp_config.py
