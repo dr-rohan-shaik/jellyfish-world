@@ -1,0 +1,2 @@
+[WS] Starting WebSocket server on 127.0.0.1:8765
+[WS] Server running at ws://127.0.0.1:8765

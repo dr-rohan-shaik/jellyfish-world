@@ -17,10 +17,10 @@ from __future__ import annotations
 import argparse
 import sys
 
-from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from src.cli.console_utils import get_console, strip_emoji
 from src.ui.palette import get_theme
 
 
@@ -28,9 +28,9 @@ def handle_login(args: argparse.Namespace) -> int:
     """Handle login command."""
     from src.auth.flow import initiate_oauth
 
-    console = Console()
+    console = get_console()
 
-    print("[cyan]🌊 Jellyfish Registration[/cyan]")
+    print(strip_emoji("[cyan]🌊 Jellyfish Registration[/cyan]"))
     print("Opening Google OAuth for registry server...")
     print()
 
@@ -51,7 +51,7 @@ def handle_login(args: argparse.Namespace) -> int:
 
         return 0
     except Exception as e:
-        console.print(f"[red]❌ Login failed: {e}[/red]")
+        console.print(strip_emoji(f"[red]❌ Login failed: {e}[/red]"))
         return 1
 
 
@@ -62,11 +62,11 @@ def handle_logout(args: argparse.Namespace) -> int:
 
     ensure_project_root_on_path()
 
-    console = Console()
+    console = get_console()
 
     if args.yes or console.input("Clear local credentials? [y/N] ").lower() == "y":
         clear_config()
-        console.print("[green]✅ Logged out successfully[/green]")
+        console.print(strip_emoji("[green]✅ Logged out successfully[/green]"))
         return 0
     return 0
 
@@ -76,12 +76,12 @@ def handle_whoami(args: argparse.Namespace) -> int:
 
     from src.auth.config import load_config
 
-    console = Console()
+    console = get_console()
 
     config = load_config()
 
     if not config.is_authenticated:
-        console.print("[yellow]🤖 Not registered[/yellow]")
+        console.print(strip_emoji("[yellow]🤖 Not registered[/yellow]"))
         console.print("  Run 'jelly login' to register with a registry server.")
         return 0
 
@@ -90,7 +90,8 @@ def handle_whoami(args: argparse.Namespace) -> int:
     table.add_row("[bold]Jellyfish Name:[/bold]", f"[cyan]{config.jellyfish_name}[/cyan]")
     table.add_row("[bold]Birth Number:[/bold]", f"[magenta]#{config.number}[/magenta]")
     table.add_row(
-        "[bold]Founder:[/bold]", "[green]Yes★[/green]" if config.is_founder else "[dim]No[/dim]"
+        "[bold]Founder:[/bold]",
+        strip_emoji("[green]Yes★[/green]") if config.is_founder else "[dim]No[/dim]",
     )
     table.add_row("[bold]Registry:[/bold]", config.registry_url)
     table.add_row("[bold]Last Sync:[/bold]", config.last_sync or "[dim]never[/dim]")
@@ -105,14 +106,14 @@ def handle_sync(args: argparse.Namespace) -> int:
     from src.auth.config import load_config
     from src.auth.sync import sync_pull, sync_push
 
-    console = Console()
+    console = get_console()
     config = load_config()
 
     if not config.is_authenticated:
-        console.print("[red]❌ Not authenticated. Run 'jelly login' first.[/red]")
+        console.print(strip_emoji("[red]❌ Not authenticated. Run 'jelly login' first.[/red]"))
         return 1
 
-    console.print("[cyan]🔄 Syncing with registry...[/cyan]")
+    console.print(strip_emoji("[cyan]🔄 Syncing with registry...[/cyan]"))
 
     try:
         if args.direction == "push":
@@ -123,33 +124,34 @@ def handle_sync(args: argparse.Namespace) -> int:
             result = sync_pull()
 
         if result.get("success"):
-            console.print("[green]✅ Sync completed[/green]")
+            console.print(strip_emoji("[green]✅ Sync completed[/green]"))
             if "state" in result:
                 console.print(json.dumps(result["state"], indent=2))
         else:
-            console.print(f"[red]❌ Sync failed: {result.get('error', 'Unknown error')}[/red]")
+            console.print(
+                strip_emoji(f"[red]❌ Sync failed: {result.get('error', 'Unknown error')}[/red]")
+            )
             return 1
 
         return 0
     except Exception as e:
-        console.print(f"[red]❌ Sync error: {e}[/red]")
+        console.print(strip_emoji(f"[red]❌ Sync error: {e}[/red]"))
         return 1
 
 
 def handle_decide(args: argparse.Namespace) -> int:
     """Handle decide command - Jev-style typed decisions."""
-    from rich.console import Console
     from rich.panel import Panel
 
     from src.ai.decision_engine import decide_offline
     from src.ai.types import DecisionType
 
-    console = Console()
+    console = get_console()
 
     try:
         decision_type = DecisionType(args.type)
     except ValueError:
-        console.print(f"[red]❌ Invalid decision type: {args.type}[/red]")
+        console.print(strip_emoji(f"[red]❌ Invalid decision type: {args.type}[/red]"))
         console.print("Valid types: choice, bool, score, enum")
         return 1
 
@@ -159,7 +161,7 @@ def handle_decide(args: argparse.Namespace) -> int:
     # Show context if provided
     context = args.context or "Make a decision about what to do"
 
-    console.print(f"\n[cyan]🧠 Asking: {context}[/cyan]\n")
+    console.print(strip_emoji(f"\n[cyan]🧠 Asking: {context}[/cyan]\n"))
 
     try:
         result = decide_offline(
@@ -180,7 +182,7 @@ def handle_decide(args: argparse.Namespace) -> int:
             console.print(
                 Panel(
                     f"[bold green]{choice_val}[/bold green]\n\n"
-                    f"[dim]{result.explanation}[/dim]\n"
+                    f"[dim]{strip_emoji(result.explanation or '')}[/dim]\n"
                     f"[dim]confidence: {conf_pct:.0f}% | backend: {result.model_backend}[/dim]",
                     title=f"Choice ({conf_pct:.0f}% confidence)",
                     border_style=border,
@@ -192,7 +194,7 @@ def handle_decide(args: argparse.Namespace) -> int:
             console.print(
                 Panel(
                     f"[bold green]{msg}[/bold green]\n\n"
-                    f"[dim]{result.explanation}[/dim]\n"
+                    f"[dim]{strip_emoji(result.explanation or '')}[/dim]\n"
                     f"[dim]confidence: {conf_pct:.0f}% | backend: {result.model_backend}[/dim]",
                     title=f"Decision ({conf_pct:.0f}% confidence)",
                     border_style=border,
@@ -203,7 +205,7 @@ def handle_decide(args: argparse.Namespace) -> int:
             console.print(
                 Panel(
                     f"[bold cyan]{score_val:.1%}[/bold cyan]\n\n"
-                    f"[dim]{result.explanation}[/dim]\n"
+                    f"[dim]{strip_emoji(result.explanation or '')}[/dim]\n"
                     f"[dim]confidence: {conf_pct:.0f}% | backend: {result.model_backend}[/dim]",
                     title=f"Score ({conf_pct:.0f}% confidence)",
                     border_style=border,
@@ -214,7 +216,7 @@ def handle_decide(args: argparse.Namespace) -> int:
             console.print(
                 Panel(
                     f"[bold magenta]{value_val}[/bold magenta]\n\n"
-                    f"[dim]{result.explanation}[/dim]\n"
+                    f"[dim]{strip_emoji(result.explanation or '')}[/dim]\n"
                     f"[dim]confidence: {conf_pct:.0f}% | backend: {result.model_backend}[/dim]",
                     title=f"Enum ({conf_pct:.0f}% confidence)",
                     border_style=border,
@@ -223,7 +225,7 @@ def handle_decide(args: argparse.Namespace) -> int:
 
         return 0
     except Exception as e:
-        console.print(f"[red]❌ Decision failed: {e}[/red]")
+        console.print(strip_emoji(f"[red]❌ Decision failed: {e}[/red]"))
         return 1
 
 
@@ -364,7 +366,7 @@ def main():
     )
 
     args = parser.parse_args()
-    console = Console(theme=get_theme())
+    console = get_console(theme=get_theme())
 
     if args.command == "connect":
         from src.bridge.manager import run_connect, show_bridge_status
